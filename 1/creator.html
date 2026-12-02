@@ -1,0 +1,1815 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unlock! Kalandgenerátor — Kalandmotor.com JSON Stúdió</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #090d16;
+            --card-surface: rgba(15, 23, 42, 0.78);
+            --accent-purple: #8b5cf6;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(139, 92, 246, 0.14) 0%, transparent 45%),
+                radial-gradient(circle at 85% 25%, rgba(34, 211, 238, 0.10) 0%, transparent 45%),
+                radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.08) 0%, transparent 50%);
+            color: #f1f5f9;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-legend {
+            font-family: 'Cinzel', serif;
+        }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass-panel {
+            background: var(--card-surface);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
+        }
+        .unlock-card-frame {
+            background: linear-gradient(160deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+            border: 1px solid rgba(139, 92, 246, 0.28);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .unlock-card-frame:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 211, 238, 0.55);
+            box-shadow: 0 12px 28px -8px rgba(34, 211, 238, 0.18);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.55);
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(139, 92, 246, 0.8);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.45); }
+            50% { box-shadow: 0 0 22px 4px rgba(139, 92, 246, 0.25); }
+        }
+        .generate-btn-glow {
+            animation: pulseGlow 3s infinite;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-purple-500/30 selection:text-cyan-200">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2.5 px-5 py-3 rounded-full bg-slate-900/95 border border-cyan-400/60 text-cyan-200 text-xs font-bold uppercase tracking-wider shadow-2xl transition-all">
+        <i id="toast-icon" class="fas fa-check-circle text-emerald-400 text-sm"></i>
+        <span id="toast-text">Kész!</span>
+    </div>
+
+    <!-- Top Header -->
+    <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-purple-600/30 border border-white/15 shrink-0">
+                    <i class="fas fa-key text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-legend text-base sm:text-lg font-bold text-white tracking-wide">UNLOCK! KALANDGENERÁTOR</h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Kalandmotor.com JSON</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Helyszíni legendák • Choice kártyakombinációk • Változatos fejtörők</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="openPlaytestModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 active:scale-95">
+                    <i class="fas fa-play"></i>
+                    <span>Tesztjáték</span>
+                </button>
+                <button type="button" onclick="copyJsonToClipboard()" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-purple-600/25 transition-all flex items-center gap-2 active:scale-95">
+                    <i class="fas fa-copy"></i>
+                    <span class="hidden sm:inline">JSON Másolása</span>
+                    <span class="sm:hidden">Másolás</span>
+                </button>
+                <button type="button" onclick="downloadJsonFile()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 active:scale-95">
+                    <i class="fas fa-download"></i>
+                    <span class="hidden sm:inline">.JSON Letöltés</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Sidebar: Story & Puzzle Generator Controls -->
+        <section class="lg:col-span-5 space-y-5">
+            <div class="glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h2 class="text-sm font-extrabold uppercase tracking-widest text-cyan-400 flex items-center gap-2">
+                        <i class="fas fa-wand-magic-sparkles"></i>
+                        <span>Legenda & Kaland Beállítások</span>
+                    </h2>
+                    <button type="button" onclick="randomizeAllSettings()" class="text-[11px] font-bold text-purple-300 hover:text-purple-200 bg-purple-500/15 hover:bg-purple-500/25 px-2.5 py-1 rounded-lg border border-purple-500/30 transition-colors flex items-center gap-1.5" title="Véletlenszerű helyszín és beállítások">
+                        <i class="fas fa-dice"></i>
+                        <span>Meglepetés</span>
+                    </button>
+                </div>
+
+                <!-- Key Location Input -->
+                <div class="space-y-2">
+                    <label for="keyLocationInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300">
+                        <i class="fas fa-map-pin text-rose-400 mr-1.5"></i>Kulcshelyszín megadása *
+                    </label>
+                    <input type="text" id="keyLocationInput" value="Mátyás-templom" placeholder="Pl. Tihanyi apátság, Vajdahunyad vára, Aggteleki barlang..."
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 text-white text-sm font-medium outline-none transition-colors">
+                    
+                    <!-- Quick Preset Location Chips -->
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        <button type="button" onclick="setLocationPreset('Mátyás-templom', 'templom', 47.5019, 19.0341)" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700/80 transition-colors">⛪ Mátyás-templom</button>
+                        <button type="button" onclick="setLocationPreset('Vajdahunyad vára', 'var', 47.5150, 19.0822)" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700/80 transition-colors">🏰 Vajdahunyad vára</button>
+                        <button type="button" onclick="setLocationPreset('Tihanyi apátság', 'templom', 46.9138, 17.8894)" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700/80 transition-colors">🔔 Tihanyi apátság</button>
+                        <button type="button" onclick="setLocationPreset('Aggteleki cseppkőbarlang', 'barlang', 48.4694, 20.4892)" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700/80 transition-colors">🦇 Aggteleki barlang</button>
+                        <button type="button" onclick="setLocationPreset('Egeri vár', 'var', 47.9037, 20.3792)" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700/80 transition-colors">⚔️ Egeri vár</button>
+                        <button type="button" onclick="setLocationPreset('Szentendrei sikátorok', 'varos', 47.6695, 19.0757)" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700/80 transition-colors">🏘️ Szentendre</button>
+                    </div>
+                </div>
+
+                <!-- Location Atmosphere & Legend Theme -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div class="space-y-1.5">
+                        <label for="locationTypeSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400">Helyszín jellege</label>
+                        <select id="locationTypeSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-purple-400 text-slate-200 text-xs font-semibold outline-none">
+                            <option value="auto">✨ Automatikus felismerés</option>
+                            <option value="templom">⛪ Templom / Klastrom / Torony</option>
+                            <option value="var">🏰 Vár / Erődítmény / Kastély</option>
+                            <option value="barlang">🦇 Barlang / Erdő / Természeti hely</option>
+                            <option value="varos">🏘️ Óváros / Tér / Műemlék</option>
+                            <option value="misztikus">🕯️ Titokzatos / Általános helyszín</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="legendThemeSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400">Legenda típusa</label>
+                        <select id="legendThemeSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-purple-400 text-slate-200 text-xs font-semibold outline-none">
+                            <option value="random">🎲 Változatos (Véletlenszerű)</option>
+                            <option value="kronika">📜 Az Elveszett Krónika</option>
+                            <option value="alkimista">⚗️ Az Alkimista Hagyatéka</option>
+                            <option value="harangszo">🔔 Éjféli Harangszó (Monda)</option>
+                            <option value="rend">🗝️ A Csendes Rend Pecsétje</option>
+                            <option value="csillagjos">🔭 A Csillagjós Öröksége</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Game Length & Optional Custom Legend Hook -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div class="space-y-1.5">
+                        <label for="gameLengthSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400">Kaland hossza</label>
+                        <select id="gameLengthSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-purple-400 text-slate-200 text-xs font-semibold outline-none">
+                            <option value="short">⚡ Rövid (11 oldal • 3 fő feladvány)</option>
+                            <option value="medium" selected>🧭 Közepes (16 oldal • 5 fő feladvány)</option>
+                            <option value="long">👑 Epikus (21 oldal • 7 fő feladvány)</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="customMotifInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400">Egyedi kulcsmotívum (opc.)</label>
+                        <input type="text" id="customMotifInput" placeholder="Pl. arany kehely, titkos alagút..."
+                            class="w-full px-3 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-purple-400 text-slate-200 text-xs outline-none">
+                    </div>
+                </div>
+
+                <!-- Allowed Kalandmotor Page Types (Replacing Unlock Machines) -->
+                <div class="space-y-2 pt-1">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-300">
+                            <i class="fas fa-puzzle-piece text-amber-400 mr-1.5"></i>Használható Kalandmotor oldaltípusok
+                        </label>
+                        <span class="text-[10px] text-cyan-400 font-bold uppercase">Choice + választottak</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        A kártyakombinációkat <code class="text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded">choice</code> oldalak kezelik (tárgyfeltételekkel), a gépek helyett pedig az alábbi interaktív oldalakat keveri a generátor:
+                    </p>
+                    <div id="pageTypeToggles" class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Optional GPS Coordinates -->
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label for="includeGpsCheckbox" class="text-xs font-bold text-slate-300 flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="includeGpsCheckbox" class="w-4 h-4 rounded accent-cyan-500 cursor-pointer" onchange="toggleGpsFields()">
+                            <span><i class="fas fa-location-crosshairs text-emerald-400 mr-1"></i>Valós GPS állomás beépítése</span>
+                        </label>
+                        <span class="text-[10px] text-slate-500 uppercase font-bold">Opcionális</span>
+                    </div>
+                    <div id="gpsCoordsRow" class="hidden grid grid-cols-2 gap-2 pt-1">
+                        <div>
+                            <label class="block text-[10px] text-slate-400 uppercase font-bold mb-1">Szélesség (Lat)</label>
+                            <input type="number" step="any" id="gpsLatInput" value="47.5019" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-cyan-300 font-mono-code outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 uppercase font-bold mb-1">Hosszúság (Lng)</label>
+                            <input type="number" step="any" id="gpsLngInput" value="19.0341" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-cyan-300 font-mono-code outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Primary Generate Button -->
+                <button type="button" onclick="generateAdventure(true)"
+                    class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white font-extrabold text-sm uppercase tracking-widest shadow-xl transition-all flex items-center justify-center gap-2.5 active:scale-[0.99] generate-btn-glow">
+                    <i class="fas fa-sparkles"></i>
+                    <span>Új Unlock! Legenda Generálása</span>
+                </button>
+            </div>
+
+            <!-- Import Guide Card for Kalandmotor.com -->
+            <div class="glass-panel rounded-2xl p-5 border border-cyan-500/25 space-y-3">
+                <h3 class="text-xs font-extrabold uppercase tracking-widest text-cyan-300 flex items-center gap-2">
+                    <i class="fas fa-circle-info"></i>
+                    <span>Hogyan töltsd be a Kalandmotor.com oldalra?</span>
+                </h3>
+                <ol class="text-xs text-slate-300 space-y-2 list-decimal list-inside leading-relaxed">
+                    <li>Kattints a <strong class="text-white">.JSON Letöltés</strong> gombra (vagy másold ki a JSON kódot).</li>
+                    <li>Nyisd meg a <strong class="text-purple-300">Kalandmotor.com</strong> oldalt, lépj be, majd válaszd alul a <strong class="text-white">Studio</strong> menüpontot.</li>
+                    <li>A <em>Basic Settings</em> doboz alján kattints az <strong class="text-cyan-300">Import (JSON)</strong> gombra, és válaszd ki a letöltött fájlt!</li>
+                    <li>A Kalandmotor automatikusan beolvassa a <code class="text-amber-300">choice</code> elágazásokat, a hátizsák kártyáit (<code class="text-amber-300">rewards</code> / <code class="text-amber-300">req</code>) és az összes feladványt!</li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- Right Column: Generated Adventure Cards & JSON Output -->
+        <section class="lg:col-span-7 space-y-5">
+
+            <!-- Adventure Summary Banner -->
+            <div class="glass-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div class="space-y-1.5 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="summaryLocationBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35">
+                                <i class="fas fa-map-pin mr-1"></i>Mátyás-templom
+                            </span>
+                            <span id="summaryThemeBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/35">
+                                📜 Az Elveszett Krónika
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                <i class="fas fa-check-double mr-1"></i>Kalandmotor Validált
+                            </span>
+                        </div>
+                        <h2 id="adventureTitleDisplay" class="font-legend text-xl sm:text-2xl font-bold text-white pt-1">
+                            A Mátyás-templom Elveszett Krónikája
+                        </h2>
+                        <p id="adventureSynopsisDisplay" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            Betöltés...
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Quick Stats Bar -->
+                <div id="adventureStatsBar" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 pt-4 border-t border-slate-800/90">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Tabs: Card Deck Overview vs Raw JSON Output -->
+            <div class="glass-panel rounded-2xl overflow-hidden flex flex-col">
+                <div class="flex items-center justify-between border-b border-slate-800 px-4 pt-3 bg-slate-950/50">
+                    <div class="flex gap-2">
+                        <button type="button" id="tabBtnCards" onclick="switchOutputTab('cards')"
+                            class="px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider border-b-2 border-cyan-400 text-cyan-300 transition-colors flex items-center gap-2">
+                            <i class="fas fa-layer-group"></i>
+                            <span>Kártyapakli & Jelenetek (<span id="cardCountLabel">0</span>)</span>
+                        </button>
+                        <button type="button" id="tabBtnJson" onclick="switchOutputTab('json')"
+                            class="px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors flex items-center gap-2">
+                            <i class="fas fa-code"></i>
+                            <span>Kalandmotor JSON</span>
+                        </button>
+                    </div>
+                    <div class="hidden sm:flex items-center gap-2 pb-2">
+                        <span class="text-[10px] text-slate-400 uppercase font-bold">Kattints bármely kártyára a szerkesztéshez</span>
+                    </div>
+                </div>
+
+                <!-- Tab 1: Visual Unlock! Cards & Story Pages -->
+                <div id="tabPanelCards" class="p-4 sm:p-5 space-y-3 max-h-[760px] overflow-y-auto custom-scrollbar">
+                    <!-- Populated by JS -->
+                </div>
+
+                <!-- Tab 2: Raw JSON Preview & Export -->
+                <div id="tabPanelJson" class="hidden p-4 sm:p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+                        <div class="text-xs text-slate-300">
+                            <span class="font-bold text-emerald-400"><i class="fas fa-shield-check mr-1"></i>Készen áll az importálásra:</span>
+                            <span class="text-slate-400">Kompatibilis a <code class="text-cyan-300">parseImportedGameJson()</code> beolvasóval.</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="copyJsonToClipboard()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold uppercase transition-colors flex items-center gap-1.5">
+                                <i class="fas fa-copy"></i> Másolás
+                            </button>
+                            <button type="button" onclick="downloadJsonFile()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 text-xs font-bold uppercase transition-colors flex items-center gap-1.5">
+                                <i class="fas fa-download"></i> Letöltés
+                            </button>
+                        </div>
+                    </div>
+                    <textarea id="jsonOutputTextarea" readonly rows="22"
+                        class="w-full p-4 rounded-xl bg-slate-950 border border-slate-800 text-emerald-300 font-mono-code text-xs leading-relaxed outline-none custom-scrollbar"></textarea>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Card Quick-Edit Modal -->
+    <div id="editCardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-2xl max-w-lg w-full p-6 border border-purple-500/40 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-extrabold uppercase tracking-widest text-purple-300">
+                    <i class="fas fa-pen-to-square mr-1.5"></i>Kártya / Oldal Szerkesztése (<span id="editModalPageIdx">#0</span>)
+                </h3>
+                <button type="button" onclick="closeEditModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Történet / Feladvány szövege</label>
+                    <textarea id="editPageContent" rows="4" class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 text-sm text-white outline-none"></textarea>
+                </div>
+
+                <div id="editSolutionWrapper" class="hidden">
+                    <label id="editSolutionLabel" class="block text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-1">Megoldás / Kód</label>
+                    <input type="text" id="editSolutionInput" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/40 text-sm font-mono-code text-amber-300 outline-none">
+                </div>
+
+                <div id="editRewardWrapper" class="hidden">
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Kapott Unlock! Kártya (Hátizsák tárgy)</label>
+                    <input type="text" id="editRewardInput" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-emerald-500/40 text-sm text-emerald-300 outline-none">
+                </div>
+
+                <div id="editHintsWrapper" class="hidden">
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-cyan-400 mb-1">Segítségek (soronként egy)</label>
+                    <textarea id="editHintsInput" rows="2" class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 outline-none"></textarea>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2.5 pt-2 border-t border-slate-800">
+                <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold uppercase">Mégse</button>
+                <button type="button" onclick="saveEditedCard()" class="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold uppercase shadow-lg">Mentés</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactive Unlock! Playtester Modal -->
+    <div id="playtestModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
+        <div class="glass-panel rounded-3xl max-w-xl w-full overflow-hidden border border-cyan-500/40 flex flex-col max-h-[92vh]">
+            <!-- Playtest Header -->
+            <div class="px-5 py-3.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-extrabold uppercase tracking-wider">
+                        <i class="fas fa-gamepad mr-1"></i>Élő Előnézet
+                    </span>
+                    <span id="ptPageIndicator" class="text-xs font-mono-code text-slate-400">#0 / #0</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="resetPlaytest()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold" title="Újrakezdés">
+                        <i class="fas fa-rotate-right"></i>
+                    </button>
+                    <button type="button" onclick="closePlaytestModal()" class="w-8 h-8 rounded-full bg-red-600/80 hover:bg-red-500 text-white flex items-center justify-center">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Backpack Bar (Unlock! Cards in Hand) -->
+            <div class="px-5 py-2.5 bg-slate-900/90 border-b border-slate-800/80">
+                <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400 mb-1.5 flex items-center justify-between">
+                    <span><i class="fas fa-briefcase mr-1.5"></i>Hátizsák / Kézben lévő Unlock! kártyák</span>
+                    <span id="ptInventoryCount" class="text-slate-400">0 lap</span>
+                </div>
+                <div id="ptInventoryList" class="flex flex-wrap gap-1.5 min-h-[28px]">
+                    <span class="text-xs text-slate-500 italic">Még nincs kártyád...</span>
+                </div>
+            </div>
+
+            <!-- Active Card Stage -->
+            <div class="p-5 sm:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span id="ptPageTypeBadge" class="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-extrabold uppercase tracking-wider">STORY</span>
+                    <span id="ptAvatarBadge" class="hidden text-xs font-bold text-cyan-300"></span>
+                </div>
+
+                <div id="ptNewRewardBanner" class="hidden p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs font-semibold flex items-center gap-2.5">
+                    <i class="fas fa-plus-circle text-emerald-400 text-base"></i>
+                    <span id="ptNewRewardText">Új Unlock! kártya megszerezve!</span>
+                </div>
+
+                <div id="ptStoryText" class="text-sm sm:text-base text-slate-100 leading-relaxed whitespace-pre-line font-medium"></div>
+
+                <!-- Interactive Puzzle Controls inside Playtester -->
+                <div id="ptPuzzleBox" class="hidden p-4 rounded-2xl bg-slate-950/90 border border-amber-500/35 space-y-3">
+                    <div id="ptPuzzlePrompt" class="text-xs font-bold uppercase tracking-wider text-amber-300"></div>
+                    <div id="ptPuzzleInteractiveArea" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Choice Buttons or Navigation -->
+                <div id="ptButtonsArea" class="space-y-2 pt-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. KONFIGURÁCIÓ ÉS KALANDMOTOR OLDALTÍPUS METAADATOK
+        // =========================================================================
+        const AVAILABLE_PUZZLE_TYPES = [
+            { id: 'password', label: 'Jelszó / Rejtjel', icon: 'fa-key', badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40', defaultOn: true },
+            { id: 'clock', label: 'Analóg Óra', icon: 'fa-clock', badgeClass: 'bg-teal-500/20 text-teal-300 border-teal-500/40', defaultOn: true },
+            { id: 'shade', label: 'Satírozható Papír', icon: 'fa-pencil', badgeClass: 'bg-slate-400/20 text-slate-200 border-slate-400/40', defaultOn: true },
+            { id: 'morse', label: 'Morze-távíró', icon: 'fa-broadcast-tower', badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40', defaultOn: true },
+            { id: 'pinpad', label: '3D Biztonsági Panel', icon: 'fa-th', badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40', defaultOn: true },
+            { id: 'photopinpad', label: 'Numerikus Billentyűzet', icon: 'fa-calculator', badgeClass: 'bg-stone-500/20 text-stone-300 border-stone-500/40', defaultOn: true },
+            { id: 'machine', label: 'Kódtörő Szimbólumgép', icon: 'fa-cogs', badgeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40', defaultOn: true },
+            { id: 'sliders', label: 'Sötét Csúszkák', icon: 'fa-sliders-h', badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', defaultOn: true },
+            { id: 'call', label: 'Rejtélyes Hívás (TTS)', icon: 'fa-phone-volume', badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40', defaultOn: true }
+        ];
+
+        const SYMBOL_NAMES = [
+            "Napkorong", "Félhold", "Csillag", "Szem",
+            "Kulcs", "Korona", "Láng", "Hullám",
+            "Kereszt", "Spirálszimbólum", "Homokóra", "Pajzs"
+        ];
+
+        const MORSE_WORDS = [
+            { word: "FENY", morse: "• • — •   •   — •   — • — —", hint: "F (••—•), E (•), N (—•), Y (—•——)" },
+            { word: "KOD", morse: "— • —   — — —   — • •", hint: "K (—•—), O (———), D (—••)" },
+            { word: "TITOK", morse: "—   • •   —   — — —   — • —", hint: "T (—), I (••), T (—), O (———), K (—•—)" },
+            { word: "KAPU", morse: "— • —   • —   • — — •   • • —", hint: "K (—•—), A (•—), P (•——•), U (••—)" },
+            { word: "JEL", morse: "• — — —   •   • — • •", hint: "J (•———), E (•), L (•—••)" },
+            { word: "OROK", morse: "— — —   • — •   — — —   — • —", hint: "O (———), R (•—•), O (———), K (—•—)" }
+        ];
+
+        const LOCATION_PRESETS = [
+            { name: "Mátyás-templom", type: "templom", lat: 47.5019, lng: 19.0341 },
+            { name: "Vajdahunyad vára", type: "var", lat: 47.5150, lng: 19.0822 },
+            { name: "Tihanyi apátság", type: "templom", lat: 46.9138, lng: 17.8894 },
+            { name: "Aggteleki cseppkőbarlang", type: "barlang", lat: 48.4694, lng: 20.4892 },
+            { name: "Egeri vár", type: "var", lat: 47.9037, lng: 20.3792 },
+            { name: "Szentendrei sikátorok", type: "varos", lat: 47.6695, lng: 19.0757 },
+            { name: "Esztergomi bazilika", type: "templom", lat: 47.7991, lng: 18.7364 },
+            { name: "Hortobágyi Kilenclyukú híd", type: "varos", lat: 47.5819, lng: 21.1481 }
+        ];
+
+        const LOCATION_ATMOSPHERES = {
+            templom: {
+                bg: "https://images.unsplash.com/photo-1548625361-58a9b86aa83b?q=80&w=1200",
+                settingNoun: "ősi szentély és harangtorony",
+                architecturalDetail: "faragott kőboltozatok, színes ólomüveg ablakok és megkopott sírkövek",
+                atmosphereAdj: "tömjénillatú, visszhangos",
+                guardianTitle: "A Klastrom Krónikása",
+                clueSpot: "a sekrestye mögötti faragott kőpad alatt",
+                sanctumName: "a harangtorony alatti kripta"
+            },
+            var: {
+                bg: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=1200",
+                settingNoun: "komor bástyák és kazamaták",
+                architecturalDetail: "lőrések, mohos várfalak, vasalt tölgyfakapuk és címeres zárókövek",
+                atmosphereAdj: "széljárta, évszázados titkokat őrző",
+                guardianTitle: "A Várkapitány Árnya",
+                clueSpot: "a bástya sarokkövének kilazult rése mögött",
+                sanctumName: "a kazamaták rejtett tanácsterme"
+            },
+            barlang: {
+                bg: "https://images.unsplash.com/photo-1504333638930-c8787321eee0?q=80&w=1200",
+                settingNoun: "mélybe vezető sziklajáratok és cseppkőtermek",
+                architecturalDetail: "csillogó mészkőoszlopok, földalatti patakok és ősi sziklarajzok",
+                atmosphereAdj: "hűvös, visszhangzó, föld alatti",
+                guardianTitle: "A Mélység Vándora",
+                clueSpot: "egy cseppkőoszlop tövében megbúvó kőüregben",
+                sanctumName: "a Visszhangok Csarnoka"
+            },
+            varos: {
+                bg: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?q=80&w=1200",
+                settingNoun: "macskaköves utcák és régi polgárházak",
+                architecturalDetail: "kovácsoltvas cégérek, napórák, boltíves kapualjak és kőszobrok",
+                atmosphereAdj: "időtlen, titokzatos hangulatú",
+                guardianTitle: "Az Óvárosi Levéltáros",
+                clueSpot: "egy régi kőkút párkányának árnyékában",
+                sanctumName: "a tér alatti régi levéltár"
+            },
+            misztikus: {
+                bg: "https://images.unsplash.com/photo-1501504905252-473c47e087f8?q=80&w=1200",
+                settingNoun: "titokzatos emlékhely",
+                architecturalDetail: "ősi kőfaragások, rejtett jelképek és megkopott feliratok",
+                atmosphereAdj: "misztikus, sejtelmes",
+                guardianTitle: "Az Ismeretlen Krónikás",
+                clueSpot: "a főbejárat melletti kőoszlop tövében",
+                sanctumName: "a rejtett belső kamra"
+            }
+        };
+
+        const LEGEND_ARCHETYPES = [
+            {
+                id: "kronika",
+                badge: "📜 Az Elveszett Krónika",
+                titleTemplate: (loc) => `${loc} Elveszett Krónikája`,
+                synopsisTemplate: (loc, motif) =>
+                    `A helyi legendák szerint évszázadokkal ezelőtt ${loc} falai között rejtettek el egy titkos krónikát, amely ${motif} valódi eredetét őrzi. A lapok csak azok előtt nyílnak meg, akik képesek összeilleszteni a szétszórt nyomokat.`,
+                introLegend: (loc, atm, motif) =>
+                    `A szóbeszéd már nemzedékek óta suttogja ${loc} legendáját. Amikor a korabeli krónikások menekülni kényszerültek, ${atm.settingNoun} között rejtették el ${motif} titkát leíró kódexet.\n\nMa este egy megfakult borítékot találtál a küszöbön, benne két számozott Unlock! kártyával. A kaland elkezdődött!`,
+                epilogueText: (loc, motif) =>
+                    `A zár utolsó kattanásával feltárul a rejtett üreg! Benne sértetlenül pihen az évszázadok óta keresett krónika és ${motif} valódi története. Megfejtetted ${loc} legendáját!`
+            },
+            {
+                id: "alkimista",
+                badge: "⚗️ Az Alkimista Hagyatéka",
+                titleTemplate: (loc) => `${loc} Alkimista Pecsétje`,
+                synopsisTemplate: (loc, motif) =>
+                    `Egy titokzatos udvari alkimista ${loc} rejtekében kísérletezett ${motif} segítségével. Hátrahagyott jegyzetei szimbólumokba és mechanikus zárakba kódolva várják a méltó utódot.`,
+                introLegend: (loc, atm, motif) =>
+                    `Régi feljegyzések szerint egy vándorló alkimista ${loc} környékét választotta titkos műhelyéül. Úgy tartják, itt alkotta meg ${motif} különleges szerkezetét, majd az egész tudását rejtjeles kártyákra bízta.\n\nA ${atm.atmosphereAdj} környezetben minden kő és szimbólum egy újabb láncszem.`,
+                epilogueText: (loc, motif) =>
+                    `A szerkezet felragyog, és feltárul az alkimista végső üzenete: „A valódi arany nem a fémben, hanem a megfejtett tudásban rejlik.” ${loc} és ${motif} titka immár a tiéd!`
+            },
+            {
+                id: "harangszo",
+                badge: "🔔 Éjféli Harangszó",
+                titleTemplate: (loc) => `${loc} Éjféli Legendája`,
+                synopsisTemplate: (loc, motif) =>
+                    `A monda úgy tartja, hogy amikor a hold fénye megvilágítja ${loc} köveit, felhangzik egy elfeledett jelzés, amely ${motif} nyugvóhelyéhez vezeti a bátor nyomozókat.`,
+                introLegend: (loc, atm, motif) =>
+                    `Régi öregek mesélik ${loc} különös mondáját: egy viharos éjszakán nyomtalanul eltűnt ${motif}, és vele együtt a hely őrzője is. Csak néhány rejtélyes kártyalap maradt utána.\n\nA ${atm.architecturalDetail} között sétálva úgy érzed, mintha maga a múlt figyelne téged.`,
+                epilogueText: (loc, motif) =>
+                    `A csendet megtöri egy tiszta, megnyugtató dallam — a régi monda beteljesedett! Megtaláltad ${motif} nyomát, és békét hoztál ${loc} ősi falai közé.`
+            },
+            {
+                id: "rend",
+                badge: "🗝️ A Csendes Rend Pecsétje",
+                titleTemplate: (loc) => `A Csendes Rend — ${loc}`,
+                synopsisTemplate: (loc, motif) =>
+                    `Egy titkos tudóstársaság évszázadokon át ${loc} területén tartotta beavatási próbáit. Aki megtalálja ${motif} kulcsát, bebocsátást nyer a Rend belső körébe.`,
+                introLegend: (loc, atm, motif) =>
+                    `Kevesen tudják, hogy ${loc} nem csupán történelmi emlékhely, hanem a titokzatos Csendes Rend egyik legfontosabb találkozóhelye is volt. A Rend tagjai ${motif} jelképével azonosították egymást.\n\nAsztalodra került a beavatási pakli első két lapja. Készen állsz a próbára?`,
+                epilogueText: (loc, motif) =>
+                    `Előtted fekszik a Csendes Rend ezüst pecsétgyűrűje és ${motif} ősi oklevele. Kiálltad ${loc} összes próbáját!`
+            },
+            {
+                id: "csillagjos",
+                badge: "🔭 A Csillagjós Öröksége",
+                titleTemplate: (loc) => `${loc} Csillagtérképe`,
+                synopsisTemplate: (loc, motif) =>
+                    `Egy híres csillagjós ${loc} tájolásához igazította titkos égi térképét, amely megmutatja, hol rejtették el ${motif} felbecsülhetetlen kincsét.`,
+                introLegend: (loc, atm, motif) =>
+                    `A legenda szerint a királyi csillagjós pontosan megfigyelte, hogyan vetül az árnyék ${loc} köveire. Megfigyeléseit és ${motif} rejtekhelyét egy furfangos kártyajáték formájában hagyta az utókorra.\n\nVizsgáld meg a kapott lapokat, és kombináld őket okosan!`,
+                epilogueText: (loc, motif) =>
+                    `Az égi koordináták pontosan egyetlen pontra mutatnak! A kőlap elmozdul, és előtűnik ${motif} legendás ereklyéje. Gratulálunk, sikeresen teljesítetted ${loc} kalandját!`
+            }
+        ];
+
+        // =========================================================================
+        // 2. GLOBÁLIS ÁLLAPOT
+        // =========================================================================
+        let generatedConfig = null;
+        let currentEditingIdx = -1;
+        let playtestState = {
+            pageIdx: 0,
+            inventory: [],
+            solvedPages: new Set(),
+            hintStep: 0
+        };
+
+        // =========================================================================
+        // 3. INICIALIZÁLÁS ÉS UI VEZÉRLŐK
+        // =========================================================================
+        function initPageTypeToggles() {
+            const container = document.getElementById('pageTypeToggles');
+            container.innerHTML = AVAILABLE_PUZZLE_TYPES.map(pt => `
+                <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-950/80 border border-slate-800 hover:border-purple-500/40 cursor-pointer select-none transition-colors">
+                    <input type="checkbox" value="${pt.id}" ${pt.defaultOn ? 'checked' : ''} class="puzzle-type-checkbox w-3.5 h-3.5 rounded accent-purple-500 cursor-pointer">
+                    <i class="fas ${pt.icon} text-xs text-slate-400"></i>
+                    <span class="text-[11px] font-semibold text-slate-200 truncate">${pt.label}</span>
+                </label>
+            `).join('');
+        }
+
+        function setLocationPreset(name, type, lat, lng) {
+            document.getElementById('keyLocationInput').value = name;
+            document.getElementById('locationTypeSelect').value = type;
+            document.getElementById('gpsLatInput').value = lat;
+            document.getElementById('gpsLngInput').value = lng;
+            generateAdventure(true);
+        }
+
+        function toggleGpsFields() {
+            const checked = document.getElementById('includeGpsCheckbox').checked;
+            document.getElementById('gpsCoordsRow').classList.toggle('hidden', !checked);
+        }
+
+        function randomizeAllSettings() {
+            const preset = LOCATION_PRESETS[Math.floor(Math.random() * LOCATION_PRESETS.length)];
+            const motifs = [
+                "az arany pecsétgyűrű", "a titkos alagút térképe", "az elveszett harangnyelv",
+                "a csillagászati astrolabium", "a királyi kódex", "a smaragd amulett"
+            ];
+            document.getElementById('keyLocationInput').value = preset.name;
+            document.getElementById('locationTypeSelect').value = 'auto';
+            document.getElementById('legendThemeSelect').value = 'random';
+            document.getElementById('gpsLatInput').value = preset.lat;
+            document.getElementById('gpsLngInput').value = preset.lng;
+            document.getElementById('customMotifInput').value = motifs[Math.floor(Math.random() * motifs.length)];
+            generateAdventure(true);
+        }
+
+        function detectLocationType(locationName, selectedType) {
+            if (selectedType && selectedType !== 'auto') return selectedType;
+            const lower = locationName.toLowerCase();
+            if (/templom|bazilika|apátság|kolostor|kápolna|székesegyház|dóm|torony/.test(lower)) return 'templom';
+            if (/vár|erőd|kastély|bástya|citadella|palota|kúria/.test(lower)) return 'var';
+            if (/barlang|erdő|hegy|szikla|völgy|tó|forrás|szurdok/.test(lower)) return 'barlang';
+            if (/tér|utca|sikátor|óváros|híd|szentendre|hollókő|főtér|piac/.test(lower)) return 'varos';
+            return 'misztikus';
+        }
+
+        // =========================================================================
+        // 4. UNLOCK! + KALANDMOTOR PROCEDURÁLIS KALANDGENERÁTOR MOTOR
+        // =========================================================================
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function pickRandom(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function generateUniqueCardNumbers(count) {
+            const pool = [];
+            for (let n = 11; n <= 98; n++) pool.push(n);
+            return shuffleArray(pool).slice(0, count);
+        }
+
+        function buildInteractivePuzzlePage({ pageId, puzzleType, locationName, atm, cardNum, nextPageId, prevPageId, motif }) {
+            // Minden feladványhoz önmagában megfejthető, egyértelmű nyomot és megoldást készítünk
+            if (puzzleType === 'clock') {
+                const hours = randInt(1, 11);
+                const mins = pickRandom([0, 15, 30, 45]);
+                const hh = String(hours).padStart(2, '0');
+                const mm = String(mins).padStart(2, '0');
+                const timeStr = `${hh}:${mm}`;
+                const mmText = mins === 0 ? "egész órakor" : `${mins} perckor`;
+                return {
+                    clueSnippet: `A kártya hátoldalán egy megállt toronyóra rajza látszik. Alatta vésett verssor: „Amikor a kismutató a ${hours}-es számra ér, a nagymutató pedig ${mmText} megáll, megnyílik ${locationName} titkos zárja.”`,
+                    page: {
+                        id: pageId,
+                        content: `[${cardNum}] Az Idő Záloga — Állítsd be az analóg óra mutatóit a kártyákon talált pontos időpontra!`,
+                        pageType: "clock",
+                        avatarId: null,
+                        rewards: [],
+                        hiddenItems: [],
+                        clockTime: timeStr,
+                        clockSecret: `KATT! Az óramutatók a helyükre ugrottak (${timeStr})!`,
+                        nextPageId,
+                        prevPageId,
+                        externalUrl: "",
+                        hints: ""
+                    },
+                    debugSummary: `Analóg óra (${timeStr})`
+                };
+            }
+
+            if (puzzleType === 'morse') {
+                const mObj = pickRandom(MORSE_WORDS);
+                return {
+                    clueSnippet: `A lelet szélén távírójelek sorakoznak: ${mObj.morse} (Segítség a kódoláshoz: ${mObj.hint}).`,
+                    page: {
+                        id: pageId,
+                        content: `[${cardNum}] Rejtjeles Jeladó — Üsd be a morze-távíró rövid (•) és hosszú (—) gombjaival a megszerzett kódszót!`,
+                        pageType: "morse",
+                        avatarId: null,
+                        rewards: [],
+                        hiddenItems: [],
+                        morseText: mObj.word,
+                        morseSecret: `A távíró válaszolt: „${mObj.word}” elfogadva!`,
+                        nextPageId,
+                        prevPageId,
+                        externalUrl: "",
+                        hints: ""
+                    },
+                    debugSummary: `Morze-távíró (${mObj.word})`
+                };
+            }
+
+            if (puzzleType === 'shade') {
+                const secretCode = `${randInt(1, 9)}${randInt(1, 9)}${randInt(1, 9)}${randInt(1, 9)}`;
+                return {
+                    clueSnippet: `Egy üresnek tűnő, viaszos pergamenlapot találtál. Ha átsatírozod, előtűnik a belekarcolt számsor!`,
+                    page: {
+                        id: pageId,
+                        content: `[${cardNum}] Láthatatlan Véset — Satírozd át az ujjaddal a pergament, hogy előtűnjön ${locationName} rejtett számsora!`,
+                        pageType: "shade",
+                        avatarId: null,
+                        rewards: [],
+                        hiddenItems: [],
+                        shadeText: secretCode,
+                        nextPageId,
+                        prevPageId,
+                        externalUrl: "",
+                        hints: ""
+                    },
+                    debugSummary: `Satírozható papír (${secretCode})`
+                };
+            }
+
+            if (puzzleType === 'pinpad') {
+                // Kalandmotor 3D pinpad csak 1-9 számjegyeket fogad el!
+                const code = `${randInt(1, 9)}${randInt(1, 9)}${randInt(1, 9)}${randInt(1, 9)}`;
+                return {
+                    clueSnippet: `A kőbe vésett négy számjegy tisztán kivehető a töredéken: ${code.split('').join(' – ')}.`,
+                    page: {
+                        id: pageId,
+                        content: `[${cardNum}] Ősi Kőpanel — Üsd be a 4 jegyű kódot a 3D biztonsági panelen!`,
+                        pageType: "pinpad",
+                        avatarId: null,
+                        rewards: [],
+                        hiddenItems: [],
+                        pinpadCode: code,
+                        pinpadSecret: `A nehéz kőretesz félrecsúszott (${code})!`,
+                        nextPageId,
+                        prevPageId,
+                        externalUrl: "",
+                        hints: ""
+                    },
+                    debugSummary: `3D Panel (${code})`
+                };
+            }
+
+            if (puzzleType === 'photopinpad') {
+                const year = randInt(1242, 1896);
+                const code = String(year);
+                return {
+                    clueSnippet: `A krónika margóján piros tintával bekarikáztak egy sorsdöntő évszámot ${locationName} múltjából: ${code}.`,
+                    page: {
+                        id: pageId,
+                        content: `[${cardNum}] Pecsétes Zár — Írd be a sorsdöntő évszámot a billentyűzeten!`,
+                        pageType: "photopinpad",
+                        avatarId: null,
+                        rewards: [],
+                        hiddenItems: [],
+                        photoPinpadCode: code,
+                        nextPageId,
+                        prevPageId,
+                        externalUrl: "",
+                        hints: ""
+                    },
+                    debugSummary: `Numerikus zár (${code})`
+                };
+            }
+
+            if (puzzleType === 'machine') {
+                const syms = shuffleArray([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]).slice(0, 4);
+                const nums = [randInt(1, 10), randInt(1, 10), randInt(1, 10), randInt(1, 10)];
+                const codeStr = nums.join(' ');
+                const legendMapping = syms.map((sIdx, i) => `${SYMBOL_NAMES[sIdx]} = ${nums[i]}`).join(', ');
+                return {
+                    clueSnippet: `A titkos jelkulcs szerint a négy ősi jelkép értéke: ${legendMapping}.`,
+                    page: {
+                        id: pageId,
+                        content: `[${cardNum}] Szimbólum-szerkezet — Nyomd meg a kijelzőn látható négy szimbólumhoz tartozó sorszámú gombokat (1–10)!`,
+                        pageType: "machine",
+                        avatarId: null,
+                        rewards: [],
+                        hiddenItems: [],
+                        mSym1: String(syms[0]),
+                        mSym2: String(syms[1]),
+                        mSym3: String(syms[2]),
+                        mSym4: String(syms[3]),
+                        machineCode: codeStr,
+                        machineSecret: `A szerkezet belső rekesze kinyílt (${codeStr})!`,
+                        nextPageId,
+                        prevPageId,
+                        externalUrl: "",
+                        hints: ""
+                    },
+                    debugSummary: `Kódtörő gép (${codeStr})`
+                };
+            }
+
+            if (puzzleType === 'sliders') {
+                const syms = shuffleArray([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]).slice(0, 4);
+                const vals = [randInt(1, 5), randInt(1, 5), randInt(1, 5), randInt(1, 5)];
+                const mapping = syms.map((sIdx, i) => `${SYMBOL_NAMES[sIdx]}: ${vals[i]}. fokozat`).join(' | ');
+                return {
+                    clueSnippet: `A mechanikus rajzon négy oszlop magasságát jelölték be (1-től 5-ig lentről felfelé): ${mapping}.`,
+                    page: {
+                        id: pageId,
+                        content: `[${cardNum}] Hangoló Csúszkák — Állítsd be mind a négy csúszkát a szimbólumokhoz tartozó magasságra (1–5)!`,
+                        pageType: "sliders",
+                        avatarId: null,
+                        rewards: [],
+                        hiddenItems: [],
+                        slSym1: String(syms[0]),
+                        slSym2: String(syms[1]),
+                        slSym3: String(syms[2]),
+                        slSym4: String(syms[3]),
+                        slVal1: String(vals[0]),
+                        slVal2: String(vals[1]),
+                        slVal3: String(vals[2]),
+                        slVal4: String(vals[3]),
+                        slidersSecret: `A csúszkák tökéletes összhangba kerültek (${vals.join('-')})!`,
+                        nextPageId,
+                        prevPageId,
+                        externalUrl: "",
+                        hints: ""
+                    },
+                    debugSummary: `Csúszkák (${vals.join('-')})`
+                };
+            }
+
+            if (puzzleType === 'call') {
+                return {
+                    clueSnippet: `A lap alján egy régi telefonszám és egy üzenet áll: „Ha összeillesztetted a jeleket, hívd a Krónikást!”`,
+                    page: {
+                        id: pageId,
+                        content: atm.guardianTitle,
+                        pageType: "call",
+                        avatarId: "K",
+                        rewards: [],
+                        hiddenItems: [],
+                        ringtoneUrl: "https://treasurehuntsites.github.io/darkdome/media/chirptone.wav",
+                        voiceUrl: "",
+                        voiceDistort: true,
+                        ttsText: `Figyelj jól! ${locationName} titka már majdnem a tiéd. Keresd ${motif} jelét a belső teremben, és ne bízz az árnyékokban!`,
+                        nextPageId,
+                        prevPageId,
+                        externalUrl: "",
+                        hints: ""
+                    },
+                    debugSummary: `Telefonhívás (${atm.guardianTitle})`
+                };
+            }
+
+            // Default fallback: 'password'
+            const passPool = [
+                { ans: "ARANY, ARANYKULCS", display: "ARANY", riddle: "Milyen nemesfémből készült a legenda szerint a mesterkulcs? (5 betű)" },
+                { ans: "FENY, FÉNY", display: "FÉNY", riddle: "Mi töri meg a kripta sötétjét, ha a tükörre esik? (4 betű)" },
+                { ans: "CSEND", display: "CSEND", riddle: "Mi az, ami azonnal megtörik, amint kimondod a nevét? (5 betű)" },
+                { ans: "KORONA", display: "KORONA", riddle: "Milyen királyi jelkép díszeleg a legmagasabb zárókövön? (6 betű)" },
+                { ans: "OROKSEG, ÖRÖKSÉG", display: "ÖRÖKSÉG", riddle: "Mit hagytak az ősök az utókorra a kőbe zárva? (7 betű)" }
+            ];
+            const chosen = pickRandom(passPool);
+            return {
+                clueSnippet: `A kártyán egy régi találós kérdés olvasható: „${chosen.riddle}”`,
+                page: {
+                    id: pageId,
+                    content: `[${cardNum}] A Rejtjel Próbája — Írd be a válaszszót a legenda feladványára!\n\n„${chosen.riddle}”`,
+                    pageType: "password",
+                    avatarId: "K",
+                    rewards: [],
+                    hiddenItems: [],
+                    password: chosen.ans,
+                    allowMultiplePasswords: true,
+                    hints: `Gondolj a legenda kulcsszavára!\nA helyes megoldás: ${chosen.display}`,
+                    nextPageId,
+                    prevPageId,
+                    externalUrl: "",
+                    ringtoneUrl: "https://treasurehuntsites.github.io/darkdome/media/chirptone.wav"
+                },
+                debugSummary: `Jelszó (${chosen.display})`
+            };
+        }
+
+        function generateAdventure(showNotification = false) {
+            const rawLocation = document.getElementById('keyLocationInput').value.trim() || "Mátyás-templom";
+            const selectedLocType = document.getElementById('locationTypeSelect').value;
+            const locType = detectLocationType(rawLocation, selectedLocType);
+            const atm = LOCATION_ATMOSPHERES[locType] || LOCATION_ATMOSPHERES.misztikus;
+
+            const themeChoice = document.getElementById('legendThemeSelect').value;
+            const archetype = themeChoice === 'random'
+                ? pickRandom(LEGEND_ARCHETYPES)
+                : (LEGEND_ARCHETYPES.find(a => a.id === themeChoice) || LEGEND_ARCHETYPES[0]);
+
+            const lengthMode = document.getElementById('gameLengthSelect').value;
+            const puzzleCount = lengthMode === 'short' ? 3 : (lengthMode === 'long' ? 7 : 5);
+
+            const customMotifRaw = document.getElementById('customMotifInput').value.trim();
+            const defaultMotifs = [
+                "az elfeledett ereklye", "a titkos alapító oklevél", "az ősi csillagpecsét",
+                "a rejtett kincstár kulcsa", "az elveszett krónikakötet"
+            ];
+            const motif = customMotifRaw || pickRandom(defaultMotifs);
+
+            const includeGps = document.getElementById('includeGpsCheckbox').checked;
+            const gpsLat = document.getElementById('gpsLatInput').value.trim() || "47.5019";
+            const gpsLng = document.getElementById('gpsLngInput').value.trim() || "19.0341";
+
+            // Felhasználó által engedélyezett oldaltípusok
+            const checkedBoxes = Array.from(document.querySelectorAll('.puzzle-type-checkbox:checked')).map(cb => cb.value);
+            const poolTypes = checkedBoxes.length > 0 ? checkedBoxes : ['password', 'clock', 'shade', 'pinpad'];
+
+            // Véletlenszerű, nem ismétlődő feladvány-sorozat összeállítása
+            let selectedPuzzles = [];
+            while (selectedPuzzles.length < puzzleCount) {
+                selectedPuzzles = selectedPuzzles.concat(shuffleArray(poolTypes));
+            }
+            selectedPuzzles = selectedPuzzles.slice(0, puzzleCount);
+
+            // Egyedi Unlock! kártyaszámok generálása
+            const nums = generateUniqueCardNumbers(35);
+            let numCursor = 0;
+            const nextCardNum = () => nums[numCursor++];
+
+            const pages = [];
+            const makeId = (idx) => `unlock_page_${idx}`;
+
+            // Segédfüggvény az oldalak felépítéséhez
+            const cStart1 = `[${nextCardNum()}] Megfakult helyszínrajz`;
+            const cStart2 = `[${nextCardNum()}] Töredékes krónikalap`;
+            const cSearch1 = `[${nextCardNum()}] Vésett kőpecsét`;
+            const cSolved1 = `[${nextCardNum()}] Réz iránytű`;
+            const cAct2Key = `[${nextCardNum()}] A Belső Kamra Kulcsa`;
+
+            // --- 0. SPLASH ÁTMENET ---
+            pages.push({
+                id: makeId(0),
+                content: `${rawLocation.toUpperCase()} — A LEGENDA ÉBREDÉSE`,
+                pageType: "splash",
+                avatarId: null,
+                rewards: [],
+                hiddenItems: [],
+                nextPageId: makeId(1),
+                prevPageId: null,
+                externalUrl: "",
+                hints: ""
+            });
+
+            // --- 1. KEZDŐ KÁRTYA (START + 2 KEZDŐ UNLOCK! LAP) ---
+            pages.push({
+                id: makeId(1),
+                content: `${archetype.introLegend(rawLocation, atm, motif)}\n\n📦 Megkaptad a kezdő Unlock! lapjaidat a hátizsákodba:\n• ${cStart1}\n• ${cStart2}`,
+                pageType: "story",
+                avatarId: "K",
+                rewards: [
+                    { name: cStart1, icon: "🗺️", url: "" },
+                    { name: cStart2, icon: "📜", url: "" }
+                ],
+                hiddenItems: [],
+                nextPageId: makeId(2),
+                prevPageId: makeId(0),
+                externalUrl: "",
+                hints: ""
+            });
+
+            // Feladvány #1 előkészítése
+            const puz1Num = nextCardNum();
+            const puz1Obj = buildInteractivePuzzlePage({
+                pageId: makeId(4),
+                puzzleType: selectedPuzzles[0],
+                locationName: rawLocation,
+                atm,
+                cardNum: puz1Num,
+                nextPageId: makeId(5),
+                prevPageId: makeId(2),
+                motif
+            });
+
+            // --- 2. I. FELVONÁS: UNLOCK! KÁRTYAASZTAL (CHOICE HUB) ---
+            pages.push({
+                id: makeId(2),
+                content: `🃏 UNLOCK! KÁRTYAASZTAL — ${rawLocation} külső udvara\n\nElőtted terülnek a megszerzett kártyalapok. Válassz, melyik nyomot vagy kártyakombinációt vizsgálod meg! (A megszerzett tárgyak új lehetőségeket nyitnak meg.)`,
+                pageType: "choice",
+                avatarId: null,
+                rewards: [],
+                hiddenItems: [],
+                choices: [
+                    {
+                        text: `🔍 Körültekintés: ${atm.clueSpot} átvizsgálása`,
+                        targetId: makeId(3),
+                        req: ""
+                    },
+                    {
+                        text: `🔗 ${cStart1} + ${cStart2} összeillesztése (→ [${puz1Num}])`,
+                        targetId: makeId(4),
+                        req: cStart1
+                    },
+                    {
+                        text: `🗝️ ${cSearch1} + ${cSolved1} kombinálása: Tovább ${atm.sanctumName} felé`,
+                        targetId: makeId(6),
+                        req: cSolved1
+                    }
+                ],
+                nextPageId: null,
+                prevPageId: makeId(1),
+                externalUrl: "",
+                hints: ""
+            });
+
+            // --- 3. HELYSZÍNI KUTATÁS (MEGSZERZI A KŐPECSÉTET + NYOMOT AD AZ 1. FELADVÁNYHOZ) ---
+            pages.push({
+                id: makeId(3),
+                content: `Alaposan megvizsgálod ${rawLocation} részleteit (${atm.architecturalDetail}).\n\nEgy elmozdított kő mögött rábukkansz egy új kártyára (${cSearch1})!\n\n🔎 Feljegyzés a lapon:\n${puz1Obj.clueSnippet}`,
+                pageType: "story",
+                avatarId: null,
+                rewards: [
+                    { name: cSearch1, icon: "🪨", url: "" }
+                ],
+                hiddenItems: [],
+                nextPageId: makeId(2),
+                prevPageId: makeId(2),
+                externalUrl: "",
+                hints: ""
+            });
+
+            // --- 4. FELADVÁNY #1 ---
+            pages.push(puz1Obj.page);
+
+            // --- 5. FELADVÁNY #1 JUTALOM KÁRTYA ---
+            pages.push({
+                id: makeId(5),
+                content: `Sikerült! A rekeszből előkerül a ${cSolved1}!\n\nMost már a birtokodban van mindkét kulcsfontosságú elem. Térj vissza a kártyaasztalhoz, és kombináld a lapokat!`,
+                pageType: "story",
+                avatarId: "K",
+                rewards: [
+                    { name: cSolved1, icon: "🧭", url: "" }
+                ],
+                hiddenItems: [],
+                nextPageId: makeId(2),
+                prevPageId: makeId(4),
+                externalUrl: "",
+                hints: ""
+            });
+
+            // --- 6. II. FELVONÁS: A BELSŐ SZENTÉLY (CHOICE HUB #2) ---
+            // Dinamikusan építjük fel a 2. felvonás ágait a kiválasztott hosszúság alapján!
+            const act2HubIdx = 6;
+            let cursorIdx = 7;
+            const act2Choices = [];
+            let currentCarriedCard = cAct2Key;
+
+            // Belépő kártya a 2. felvonásba (megadja a Belső Kamra Kulcsát)
+            pages.push({
+                id: makeId(act2HubIdx),
+                content: `🃏 II. FELVONÁS — ${atm.sanctumName.toUpperCase()}\n\nA ${cSearch1} és a ${cSolved1} tökéletesen egymásba illeszkedett, és megnyitotta az utat ${rawLocation} belső szentélyébe! Megszerezted: ${cAct2Key}.\n\nVálaszd ki a következő lépést a kártyáid alapján:`,
+                pageType: "choice",
+                avatarId: null,
+                rewards: [
+                    { name: cAct2Key, icon: "🗝️", url: "" }
+                ],
+                hiddenItems: [],
+                choices: act2Choices,
+                nextPageId: null,
+                prevPageId: makeId(2),
+                externalUrl: "",
+                hints: ""
+            });
+
+            // Köztes feladványok (2-től puzzleCount-1-ig)
+            const middlePuzzles = selectedPuzzles.slice(1, puzzleCount - 1);
+            middlePuzzles.forEach((pType, mIdx) => {
+                const cluePageIdx = cursorIdx++;
+                const puzzlePageIdx = cursorIdx++;
+                const rewardPageIdx = cursorIdx++;
+
+                const puzCardN = nextCardNum();
+                const nextRewardCard = `[${nextCardNum()}] ${pickRandom([
+                    "Ezüst csillagtárcsa", "Vörös lencse", "Ősi pecséthenger",
+                    "Tört kőtábla", "Alkimista fiola", "Arany iránytűmutató"
+                ])}`;
+
+                const builtPuz = buildInteractivePuzzlePage({
+                    pageId: makeId(puzzlePageIdx),
+                    puzzleType: pType,
+                    locationName: rawLocation,
+                    atm,
+                    cardNum: puzCardN,
+                    nextPageId: makeId(rewardPageIdx),
+                    prevPageId: makeId(cluePageIdx),
+                    motif
+                });
+
+                // Choice gomb a II. felvonás hubján, amelyet az előző megszerzett kártya nyit meg!
+                act2Choices.push({
+                    text: `🔗 ${currentCarriedCard} használata: ${mIdx + 1}. belső nyom vizsgálata (→ [${puzCardN}])`,
+                    targetId: makeId(cluePageIdx),
+                    req: currentCarriedCard
+                });
+
+                // Nyom-kártya oldal
+                pages.push({
+                    id: makeId(cluePageIdx),
+                    content: `A ${currentCarriedCard} segítségével feltársz egy rejtett fülkét ${rawLocation} belső falában.\n\n📜 A talált pergamenen ez áll:\n${builtPuz.clueSnippet}`,
+                    pageType: "story",
+                    avatarId: null,
+                    rewards: [],
+                    hiddenItems: [],
+                    nextPageId: makeId(puzzlePageIdx),
+                    prevPageId: makeId(act2HubIdx),
+                    externalUrl: "",
+                    hints: ""
+                });
+
+                // Interaktív feladvány oldal
+                pages.push(builtPuz.page);
+
+                // Jutalomkártya oldal (visszavisz a II. felvonás choice hubjára az új kártyával)
+                pages.push({
+                    id: makeId(rewardPageIdx),
+                    content: `Nagyszerű megfejtés! A feltárt rejtekhelyről megszerezted a következő Unlock! kártyát:\n\n✨ ${nextRewardCard}\n\nTérj vissza a belső kártyaasztalhoz a következő kombinációhoz!`,
+                    pageType: "story",
+                    avatarId: "K",
+                    rewards: [
+                        { name: nextRewardCard, icon: "💎", url: "" }
+                    ],
+                    hiddenItems: [],
+                    nextPageId: makeId(act2HubIdx),
+                    prevPageId: makeId(puzzlePageIdx),
+                    externalUrl: "",
+                    hints: ""
+                });
+
+                currentCarriedCard = nextRewardCard;
+            });
+
+            // Opcionális valós GPS állomás beépítése a finálé előtt
+            if (includeGps) {
+                const gpsPageIdx = cursorIdx++;
+                const gpsRewardIdx = cursorIdx++;
+                const gpsCard = `[${nextCardNum()}] Helyszíni Pecsét (${rawLocation})`;
+
+                act2Choices.push({
+                    text: `📍 GPS Küldetés: Lépj oda a kulcshelyszín pontjához!`,
+                    targetId: makeId(gpsPageIdx),
+                    req: currentCarriedCard
+                });
+
+                pages.push({
+                    id: makeId(gpsPageIdx),
+                    content: `A ${currentCarriedCard} megmutatja a pontos találkozási pontot! Sétálj el ${rawLocation} kijelölt koordinátájához, hogy megszerezd a helyszíni pecsétet!`,
+                    pageType: "gps",
+                    avatarId: null,
+                    rewards: [],
+                    hiddenItems: [],
+                    targetLat: gpsLat,
+                    targetLng: gpsLng,
+                    targetUrl: "",
+                    nextPageId: makeId(gpsRewardIdx),
+                    prevPageId: makeId(act2HubIdx),
+                    externalUrl: "",
+                    hints: ""
+                });
+
+                pages.push({
+                    id: makeId(gpsRewardIdx),
+                    content: `Megérkeztél a pontos helyszínre! A kőbe vésett jel igazolja jelenlétedet, és megkapod: ${gpsCard}.`,
+                    pageType: "story",
+                    avatarId: "K",
+                    rewards: [
+                        { name: gpsCard, icon: "📍", url: "" }
+                    ],
+                    hiddenItems: [],
+                    nextPageId: makeId(act2HubIdx),
+                    prevPageId: makeId(gpsPageIdx),
+                    externalUrl: "",
+                    hints: ""
+                });
+
+                currentCarriedCard = gpsCard;
+            }
+
+            // --- III. FELVONÁS: VÉGSŐ NYOM + FINÁLÉ FELADVÁNY + EPILÓGUS ---
+            const finalClueIdx = cursorIdx++;
+            const finalPuzzleIdx = cursorIdx++;
+            const epilogueIdx = cursorIdx++;
+
+            const finalPuzzleType = selectedPuzzles[selectedPuzzles.length - 1];
+            const finalPuzCardN = nextCardNum();
+            const finalBuilt = buildInteractivePuzzlePage({
+                pageId: makeId(finalPuzzleIdx),
+                puzzleType: finalPuzzleType,
+                locationName: rawLocation,
+                atm,
+                cardNum: finalPuzCardN,
+                nextPageId: makeId(epilogueIdx),
+                prevPageId: makeId(finalClueIdx),
+                motif
+            });
+
+            act2Choices.push({
+                text: `⚡ VÉGSŐ KOMBINÁCIÓ: ${currentCarriedCard} + ${cStart2} → A legenda feltörése!`,
+                targetId: makeId(finalClueIdx),
+                req: currentCarriedCard
+            });
+
+            pages.push({
+                id: makeId(finalClueIdx),
+                content: `Minden darab a helyére került! Amikor a ${currentCarriedCard} lapot a ${cStart2} mellé helyezed, kirajzolódik ${rawLocation} utolsó zárjának titka:\n\n🕯️ ${finalBuilt.clueSnippet}`,
+                pageType: "story",
+                avatarId: "K",
+                rewards: [],
+                hiddenItems: [],
+                nextPageId: makeId(finalPuzzleIdx),
+                prevPageId: makeId(act2HubIdx),
+                externalUrl: "",
+                hints: ""
+            });
+
+            pages.push(finalBuilt.page);
+
+            pages.push({
+                id: makeId(epilogueIdx),
+                content: `🏆 GRATULÁLUNK — A LEGENDA BETELJESEDETT!\n\n${archetype.epilogueText(rawLocation, motif)}\n\nKöszönjük, hogy végigjátszottad ${rawLocation} Unlock!-stílusú kalandját!`,
+                pageType: "story",
+                avatarId: "K",
+                rewards: [
+                    { name: `🏆 ${rawLocation} Mestere`, icon: "🏆", url: "" }
+                ],
+                hiddenItems: [],
+                nextPageId: null,
+                prevPageId: makeId(finalPuzzleIdx),
+                externalUrl: "",
+                hints: ""
+            });
+
+            const gameTitle = `${archetype.titleTemplate(rawLocation)} (Unlock!)`;
+            const synopsis = archetype.synopsisTemplate(rawLocation, motif);
+
+            generatedConfig = {
+                appTitle: gameTitle,
+                globalBg: atm.bg,
+                liveMap: false,
+                mapPinType: "normal",
+                tags: ["Unlock!", "Legenda", "Rejtély", rawLocation],
+                avatars: [
+                    {
+                        id: "K",
+                        name: atm.guardianTitle,
+                        color: "#a855f7",
+                        url: `https://ui-avatars.com/api/?name=${encodeURIComponent(atm.guardianTitle)}&background=0f172a&color=a855f7&size=200`
+                    }
+                ],
+                storyPages: pages
+            };
+
+            renderGeneratedAdventure(rawLocation, archetype, synopsis);
+            if (showNotification) {
+                showToast(`Új kaland generálva: ${rawLocation} (${pages.length} oldal)`);
+            }
+        }
+
+        // =========================================================================
+        // 5. UI MEGJELENÍTÉS ÉS KÁRTYAPAKLI RENDERELÉS
+        // =========================================================================
+        function getPageTypeMeta(pageType) {
+            if (pageType === 'choice') return { label: 'CHOICE (Kártyaasztal)', icon: 'fa-code-branch', badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' };
+            if (pageType === 'story') return { label: 'STORY (Kártya / Legenda)', icon: 'fa-scroll', badge: 'bg-slate-700/70 text-slate-200 border-slate-600' };
+            if (pageType === 'splash') return { label: 'SPLASH (Fejezet)', icon: 'fa-film', badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40' };
+            if (pageType === 'gps') return { label: 'GPS Állomás', icon: 'fa-location-dot', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+            const found = AVAILABLE_PUZZLE_TYPES.find(p => p.id === pageType);
+            if (found) return { label: found.label, icon: found.icon, badge: found.badgeClass };
+            return { label: pageType.toUpperCase(), icon: 'fa-puzzle-piece', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
+        }
+
+        function getSolutionSummary(page) {
+            switch (page.pageType) {
+                case 'password': return `Jelszó: ${page.password}`;
+                case 'clock': return `Óraállás: ${page.clockTime}`;
+                case 'morse': return `Morze szó: ${page.morseText}`;
+                case 'shade': return `Rejtett szöveg: ${page.shadeText}`;
+                case 'pinpad': return `3D Panel kód: ${page.pinpadCode}`;
+                case 'photopinpad': return `Billentyűzet kód: ${page.photoPinpadCode}`;
+                case 'machine': return `Gép szekvencia: ${page.machineCode}`;
+                case 'sliders': return `Csúszkák: ${page.slVal1}-${page.slVal2}-${page.slVal3}-${page.slVal4}`;
+                case 'call': return `Hívó: ${page.content}`;
+                case 'gps': return `GPS: ${page.targetLat}, ${page.targetLng}`;
+                default: return null;
+            }
+        }
+
+        function renderGeneratedAdventure(locationName, archetype, synopsis) {
+            if (!generatedConfig) return;
+            const pages = generatedConfig.storyPages;
+
+            document.getElementById('summaryLocationBadge').innerHTML = `<i class="fas fa-map-pin mr-1"></i>${escapeHtml(locationName)}`;
+            document.getElementById('summaryThemeBadge').textContent = archetype.badge;
+            document.getElementById('adventureTitleDisplay').textContent = generatedConfig.appTitle;
+            document.getElementById('adventureSynopsisDisplay').textContent = synopsis;
+            document.getElementById('cardCountLabel').textContent = pages.length;
+
+            // Statisztikák kiszámítása
+            const choiceCount = pages.filter(p => p.pageType === 'choice').length;
+            const puzzleCount = pages.filter(p => !['story', 'choice', 'splash'].includes(p.pageType)).length;
+            const totalItems = pages.reduce((acc, p) => acc + (p.rewards ? p.rewards.length : 0), 0);
+
+            document.getElementById('adventureStatsBar').innerHTML = `
+                <div class="bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/90 text-center">
+                    <div class="text-lg font-black text-white">${pages.length}</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Összes oldal</div>
+                </div>
+                <div class="bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/90 text-center">
+                    <div class="text-lg font-black text-cyan-400">${choiceCount}</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Choice elágazás</div>
+                </div>
+                <div class="bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/90 text-center">
+                    <div class="text-lg font-black text-amber-400">${puzzleCount}</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Interaktív feladvány</div>
+                </div>
+                <div class="bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/90 text-center">
+                    <div class="text-lg font-black text-emerald-400">${totalItems}</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Unlock! kártyatárgy</div>
+                </div>
+            `;
+
+            // Kártyák listája
+            const container = document.getElementById('tabPanelCards');
+            container.innerHTML = pages.map((p, idx) => {
+                const meta = getPageTypeMeta(p.pageType);
+                const sol = getSolutionSummary(p);
+                const nextIdx = p.nextPageId ? pages.findIndex(x => x.id === p.nextPageId) : -1;
+
+                const rewardsHtml = (p.rewards && p.rewards.length > 0)
+                    ? `<div class="flex flex-wrap gap-1.5 pt-1">
+                        ${p.rewards.map(r => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 text-[11px] font-bold">+ ${escapeHtml(r.icon || '🃏')} ${escapeHtml(r.name)}</span>`).join('')}
+                       </div>`
+                    : '';
+
+                const choicesHtml = (p.pageType === 'choice' && Array.isArray(p.choices))
+                    ? `<div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-cyan-400">Elérhető választási lehetőségek:</div>
+                        ${p.choices.map(c => {
+                            const tIdx = pages.findIndex(x => x.id === c.targetId);
+                            return `
+                                <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-xs">
+                                    <span class="text-slate-200 font-medium">${escapeHtml(c.text)}</span>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        ${c.req ? `<span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold"><i class="fas fa-lock mr-1"></i>${escapeHtml(c.req)}</span>` : `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-bold">Nyitott</span>`}
+                                        <span class="px-1.5 py-0.5 rounded bg-purple-600/30 text-purple-200 font-mono-code text-[10px] font-bold">→ #${tIdx >= 0 ? tIdx : '?'}</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                       </div>`
+                    : '';
+
+                return `
+                    <div onclick="openEditModal(${idx})" class="unlock-card-frame rounded-xl p-4 cursor-pointer space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md bg-slate-950 text-cyan-300 font-mono-code text-xs font-extrabold border border-slate-700">#${idx}</span>
+                                <span class="px-2.5 py-0.5 rounded-md border text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 ${meta.badge}">
+                                    <i class="fas ${meta.icon}"></i>
+                                    <span>${meta.label}</span>
+                                </span>
+                                ${sol ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono-code text-[10px] font-bold">${escapeHtml(sol)}</span>` : ''}
+                            </div>
+                            <div class="flex items-center gap-2 text-[11px] text-slate-400 font-mono-code">
+                                ${nextIdx >= 0 ? `<span>Következő: <strong class="text-purple-300">#${nextIdx}</strong></span>` : (p.pageType === 'choice' ? '<span>Elágazó pont</span>' : '<span class="text-emerald-400 font-bold">VÉGE</span>')}
+                                <i class="fas fa-pen text-slate-500 hover:text-cyan-300 ml-1"></i>
+                            </div>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed line-clamp-3">${escapeHtml(p.content)}</p>
+                        ${rewardsHtml}
+                        ${choicesHtml}
+                    </div>
+                `;
+            }).join('');
+
+            // JSON mező frissítése
+            document.getElementById('jsonOutputTextarea').value = JSON.stringify(generatedConfig, null, 2);
+        }
+
+        function switchOutputTab(tab) {
+            const isCards = tab === 'cards';
+            document.getElementById('tabPanelCards').classList.toggle('hidden', !isCards);
+            document.getElementById('tabPanelJson').classList.toggle('hidden', isCards);
+
+            document.getElementById('tabBtnCards').className = isCards
+                ? 'px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider border-b-2 border-cyan-400 text-cyan-300 transition-colors flex items-center gap-2'
+                : 'px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors flex items-center gap-2';
+
+            document.getElementById('tabBtnJson').className = !isCards
+                ? 'px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider border-b-2 border-cyan-400 text-cyan-300 transition-colors flex items-center gap-2'
+                : 'px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors flex items-center gap-2';
+        }
+
+        // =========================================================================
+        // 6. KÁRTYA SZERKESZTŐ MODÁL
+        // =========================================================================
+        function openEditModal(idx) {
+            if (!generatedConfig || !generatedConfig.storyPages[idx]) return;
+            currentEditingIdx = idx;
+            const page = generatedConfig.storyPages[idx];
+
+            document.getElementById('editModalPageIdx').textContent = `#${idx} (${page.pageType})`;
+            document.getElementById('editPageContent').value = page.content || '';
+
+            const solWrap = document.getElementById('editSolutionWrapper');
+            const solInput = document.getElementById('editSolutionInput');
+            const solLabel = document.getElementById('editSolutionLabel');
+            solWrap.classList.add('hidden');
+
+            if (page.pageType === 'password') {
+                solWrap.classList.remove('hidden');
+                solLabel.textContent = 'Elfogadott jelszavak (vesszővel elválasztva)';
+                solInput.value = page.password || '';
+            } else if (page.pageType === 'clock') {
+                solWrap.classList.remove('hidden');
+                solLabel.textContent = 'Cél időpont (ÓÓ:PP)';
+                solInput.value = page.clockTime || '12:00';
+            } else if (page.pageType === 'morse') {
+                solWrap.classList.remove('hidden');
+                solLabel.textContent = 'Morze cél szó (ékezet nélkül, nagybetűvel)';
+                solInput.value = page.morseText || '';
+            } else if (page.pageType === 'shade') {
+                solWrap.classList.remove('hidden');
+                solLabel.textContent = 'Satírozható rejtett szöveg';
+                solInput.value = page.shadeText || '';
+            } else if (page.pageType === 'pinpad') {
+                solWrap.classList.remove('hidden');
+                solLabel.textContent = '3D Panel kód (csak 1–9 számjegyek)';
+                solInput.value = page.pinpadCode || '';
+            } else if (page.pageType === 'photopinpad') {
+                solWrap.classList.remove('hidden');
+                solLabel.textContent = 'Numerikus billentyűzet kód (0–9)';
+                solInput.value = page.photoPinpadCode || '';
+            } else if (page.pageType === 'machine') {
+                solWrap.classList.remove('hidden');
+                solLabel.textContent = 'Kódtörő gép gombsorrend (pl. 2 8 4 9)';
+                solInput.value = page.machineCode || '';
+            } else if (page.pageType === 'call') {
+                solWrap.classList.remove('hidden');
+                solLabel.textContent = 'Telefonba mondott szöveg (TTS)';
+                solInput.value = page.ttsText || '';
+            }
+
+            const rewWrap = document.getElementById('editRewardWrapper');
+            const rewInput = document.getElementById('editRewardInput');
+            if (page.rewards && page.rewards.length > 0) {
+                rewWrap.classList.remove('hidden');
+                rewInput.value = page.rewards[0].name || '';
+            } else {
+                rewWrap.classList.add('hidden');
+            }
+
+            const hintsWrap = document.getElementById('editHintsWrapper');
+            const hintsInput = document.getElementById('editHintsInput');
+            if (page.pageType === 'password') {
+                hintsWrap.classList.remove('hidden');
+                hintsInput.value = page.hints || '';
+            } else {
+                hintsWrap.classList.add('hidden');
+            }
+
+            const modal = document.getElementById('editCardModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('editCardModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            currentEditingIdx = -1;
+        }
+
+        function saveEditedCard() {
+            if (currentEditingIdx < 0 || !generatedConfig) return;
+            const page = generatedConfig.storyPages[currentEditingIdx];
+            page.content = document.getElementById('editPageContent').value;
+
+            const solVal = document.getElementById('editSolutionInput').value.trim();
+            if (page.pageType === 'password') page.password = solVal;
+            else if (page.pageType === 'clock') page.clockTime = solVal;
+            else if (page.pageType === 'morse') page.morseText = solVal.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            else if (page.pageType === 'shade') page.shadeText = solVal;
+            else if (page.pageType === 'pinpad') page.pinpadCode = solVal.replace(/[^1-9]/g, '');
+            else if (page.pageType === 'photopinpad') page.photoPinpadCode = solVal.replace(/[^0-9]/g, '');
+            else if (page.pageType === 'machine') page.machineCode = solVal;
+            else if (page.pageType === 'call') page.ttsText = solVal;
+
+            if (page.rewards && page.rewards.length > 0) {
+                const oldName = page.rewards[0].name;
+                const newName = document.getElementById('editRewardInput').value.trim();
+                if (newName && oldName !== newName) {
+                    page.rewards[0].name = newName;
+                    // Frissítjük a hivatkozó choice feltételeket is
+                    generatedConfig.storyPages.forEach(p => {
+                        if (Array.isArray(p.choices)) {
+                            p.choices.forEach(c => {
+                                if (c.req === oldName) c.req = newName;
+                            });
+                        }
+                    });
+                }
+            }
+
+            if (page.pageType === 'password') {
+                page.hints = document.getElementById('editHintsInput').value;
+            }
+
+            const locName = document.getElementById('keyLocationInput').value.trim() || "Kulcshelyszín";
+            const synopsis = document.getElementById('adventureSynopsisDisplay').textContent;
+            const currentBadge = document.getElementById('summaryThemeBadge').textContent;
+            renderGeneratedAdventure(locName, { badge: currentBadge }, synopsis);
+            closeEditModal();
+            showToast("Kártya módosításai mentve!");
+        }
+
+        // =========================================================================
+        // 7. BEÉPÍTETT UNLOCK! TESZTJÁTÉK MÓD (PLAYTESTER)
+        // =========================================================================
+        function openPlaytestModal() {
+            if (!generatedConfig || !generatedConfig.storyPages.length) return;
+            resetPlaytest();
+            const modal = document.getElementById('playtestModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePlaytestModal() {
+            const modal = document.getElementById('playtestModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function resetPlaytest() {
+            playtestState = {
+                pageIdx: 0,
+                inventory: [],
+                solvedPages: new Set(),
+                hintStep: 0
+            };
+            renderPlaytestStep();
+        }
+
+        function goToPlaytestPageById(targetId) {
+            if (!targetId) return;
+            const idx = generatedConfig.storyPages.findIndex(p => p.id === targetId);
+            if (idx !== -1) {
+                playtestState.pageIdx = idx;
+                playtestState.hintStep = 0;
+                renderPlaytestStep();
+            }
+        }
+
+        function renderPlaytestStep() {
+            const pages = generatedConfig.storyPages;
+            const page = pages[playtestState.pageIdx];
+            if (!page) return;
+
+            document.getElementById('ptPageIndicator').textContent = `#${playtestState.pageIdx} / #${pages.length - 1}`;
+            const meta = getPageTypeMeta(page.pageType);
+            const typeBadge = document.getElementById('ptPageTypeBadge');
+            typeBadge.className = `px-2.5 py-1 rounded-lg border text-[10px] font-extrabold uppercase tracking-wider ${meta.badge}`;
+            typeBadge.innerHTML = `<i class="fas ${meta.icon} mr-1"></i>${meta.label}`;
+
+            // Avatar megjelenítés
+            const avBadge = document.getElementById('ptAvatarBadge');
+            if (page.avatarId) {
+                const av = (generatedConfig.avatars || []).find(a => a.id === page.avatarId);
+                if (av) {
+                    avBadge.textContent = `👤 ${av.name}`;
+                    avBadge.classList.remove('hidden');
+                } else {
+                    avBadge.classList.add('hidden');
+                }
+            } else {
+                avBadge.classList.add('hidden');
+            }
+
+            // Tárgyak (Unlock! kártyák) hozzáadása a hátizsákhoz
+            const newlyEarned = [];
+            if (Array.isArray(page.rewards)) {
+                page.rewards.forEach(r => {
+                    if (r.name && !playtestState.inventory.some(item => item.name.toLowerCase() === r.name.toLowerCase())) {
+                        playtestState.inventory.push(r);
+                        newlyEarned.push(r.name);
+                    }
+                });
+            }
+
+            const rewardBanner = document.getElementById('ptNewRewardBanner');
+            if (newlyEarned.length > 0) {
+                document.getElementById('ptNewRewardText').textContent = `Új Unlock! kártya a hátizsákban: ${newlyEarned.join(', ')}`;
+                rewardBanner.classList.remove('hidden');
+            } else {
+                rewardBanner.classList.add('hidden');
+            }
+
+            // Hátizsák frissítése
+            document.getElementById('ptInventoryCount').textContent = `${playtestState.inventory.length} lap`;
+            const invList = document.getElementById('ptInventoryList');
+            if (playtestState.inventory.length === 0) {
+                invList.innerHTML = `<span class="text-xs text-slate-500 italic">Még nincs kártyád...</span>`;
+            } else {
+                invList.innerHTML = playtestState.inventory.map(item => `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-200 border border-amber-500/40 text-xs font-bold">
+                        <span>${escapeHtml(item.icon || '🃏')}</span>
+                        <span>${escapeHtml(item.name)}</span>
+                    </span>
+                `).join('');
+            }
+
+            // Szöveg megjelenítése
+            document.getElementById('ptStoryText').textContent = page.content || '';
+
+            // Interaktív feladvány szimuláció
+            const puzzleBox = document.getElementById('ptPuzzleBox');
+            const puzzlePrompt = document.getElementById('ptPuzzlePrompt');
+            const puzzleArea = document.getElementById('ptPuzzleInteractiveArea');
+            const buttonsArea = document.getElementById('ptButtonsArea');
+            puzzleBox.classList.add('hidden');
+            puzzleArea.innerHTML = '';
+            buttonsArea.innerHTML = '';
+
+            const isInteractive = !['story', 'choice', 'splash'].includes(page.pageType);
+
+            if (isInteractive) {
+                puzzleBox.classList.remove('hidden');
+                if (page.pageType === 'password') {
+                    puzzlePrompt.textContent = "Jelszó megadása:";
+                    puzzleArea.innerHTML = `
+                        <div class="flex gap-2">
+                            <input type="text" id="ptPassInput" placeholder="Írd be a megoldást..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white uppercase outline-none">
+                            <button type="button" onclick="checkPlaytestPassword()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase">Ellenőrzés</button>
+                        </div>
+                        <div id="ptPuzzleFeedback" class="text-xs font-bold"></div>
+                    `;
+                } else if (page.pageType === 'shade') {
+                    puzzlePrompt.textContent = "Satírozható papír előhívása:";
+                    puzzleArea.innerHTML = `
+                        <div id="ptShadeReveal" class="p-3 rounded-xl bg-slate-800 border border-dashed border-slate-500 text-center text-sm font-mono-code text-slate-400 cursor-pointer select-none"
+                             onclick="this.textContent='Feltárt szöveg: ${escapeHtml(page.shadeText)}'; this.classList.replace('text-slate-400','text-emerald-300');">
+                            👆 Kattints ide a papír átsatírozásához!
+                        </div>
+                    `;
+                } else if (page.pageType === 'call') {
+                    puzzlePrompt.textContent = "Bejövő hívás üzenete:";
+                    puzzleArea.innerHTML = `
+                        <div class="p-3 rounded-xl bg-purple-950/50 border border-purple-500/40 text-xs text-purple-200 italic">
+                            „${escapeHtml(page.ttsText || '')}”
+                        </div>
+                    `;
+                } else {
+                    const sol = getSolutionSummary(page);
+                    puzzlePrompt.textContent = `Interaktív ${meta.label} modul (Kalandmotorban teljes képernyős):`;
+                    puzzleArea.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs">
+                            <span class="text-slate-300">Elvárt megoldás: <strong class="text-amber-300 font-mono-code">${escapeHtml(sol || '')}</strong></span>
+                            <button type="button" onclick="goToPlaytestPageById('${page.nextPageId}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase text-[11px]">Megoldva →</button>
+                        </div>
+                    `;
+                }
+            }
+
+            // Választási vagy navigációs gombok
+            if (page.pageType === 'choice' && Array.isArray(page.choices)) {
+                page.choices.forEach(c => {
+                    const unlocked = !c.req || playtestState.inventory.some(i => i.name.trim().toLowerCase() === c.req.trim().toLowerCase());
+                    if (!unlocked) return;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'w-full py-3 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold text-left flex items-center justify-between gap-2 shadow-md transition-all active:scale-[0.99]';
+                    btn.innerHTML = `<span>${escapeHtml(c.text)}</span><i class="fas fa-arrow-right shrink-0"></i>`;
+                    btn.onclick = () => goToPlaytestPageById(c.targetId);
+                    buttonsArea.appendChild(btn);
+                });
+            } else if (page.nextPageId && (page.pageType === 'story' || page.pageType === 'splash' || page.pageType === 'shade' || page.pageType === 'call')) {
+                const nextBtn = document.createElement('button');
+                nextBtn.type = 'button';
+                nextBtn.className = 'w-full py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all';
+                nextBtn.innerHTML = `<span>Tovább</span><i class="fas fa-arrow-right"></i>`;
+                nextBtn.onclick = () => goToPlaytestPageById(page.nextPageId);
+                buttonsArea.appendChild(nextBtn);
+            } else if (!page.nextPageId && page.pageType !== 'choice') {
+                const endDiv = document.createElement('div');
+                endDiv.className = 'p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-center text-emerald-300 text-xs font-extrabold uppercase tracking-wider';
+                endDiv.innerHTML = `<i class="fas fa-flag-checkered mr-1.5"></i>A kaland véget ért! Sikeresen teljesítetted!`;
+                buttonsArea.appendChild(endDiv);
+            }
+
+            if (page.prevPageId) {
+                const backBtn = document.createElement('button');
+                backBtn.type = 'button';
+                backBtn.className = 'w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs uppercase tracking-wider transition-colors';
+                backBtn.textContent = '← Vissza';
+                backBtn.onclick = () => goToPlaytestPageById(page.prevPageId);
+                buttonsArea.appendChild(backBtn);
+            }
+        }
+
+        function checkPlaytestPassword() {
+            const page = generatedConfig.storyPages[playtestState.pageIdx];
+            const inp = document.getElementById('ptPassInput');
+            const fb = document.getElementById('ptPuzzleFeedback');
+            const val = (inp.value || '').trim().toLowerCase();
+            const accepted = (page.password || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+            if (val && accepted.includes(val)) {
+                fb.className = 'text-xs font-bold text-emerald-400';
+                fb.textContent = '✓ Helyes válasz! Továbblépés...';
+                setTimeout(() => goToPlaytestPageById(page.nextPageId), 600);
+            } else {
+                fb.className = 'text-xs font-bold text-rose-400';
+                fb.textContent = '✕ Nem egyezik! Nézd meg újra a kártyáidon szereplő nyomot.';
+            }
+        }
+
+        // =========================================================================
+        // 8. EXPORTÁLÁS (VÁGÓLAP ÉS .JSON FÁJL LETÖLTÉS)
+        // =========================================================================
+        function copyJsonToClipboard() {
+            if (!generatedConfig) return;
+            const jsonText = JSON.stringify(generatedConfig, null, 2);
+            const helper = document.createElement('textarea');
+            helper.value = jsonText;
+            helper.setAttribute('readonly', '');
+            helper.style.position = 'fixed';
+            helper.style.opacity = '0';
+            document.body.appendChild(helper);
+            helper.focus();
+            helper.select();
+            helper.setSelectionRange(0, jsonText.length);
+            let ok = false;
+            try {
+                ok = document.execCommand('copy');
+            } catch (e) {
+                ok = false;
+            }
+            document.body.removeChild(helper);
+            showToast(ok ? "JSON kimásolva a vágólapra! Illeszd be a Kalandmotorba!" : "Sikertelen másolás, használd a Letöltés gombot.");
+        }
+
+        function downloadJsonFile() {
+            if (!generatedConfig) return;
+            const jsonText = JSON.stringify(generatedConfig, null, 2);
+            const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const safeTitle = (generatedConfig.appTitle || 'unlock_kaland')
+                .toLowerCase()
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, '_')
+                .replace(/^_|_$/g, '');
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${safeTitle || 'unlock_kaland'}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("JSON fájl letöltve!");
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3200);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Indításkor azonnali alapértelmezett generálás
+        window.addEventListener('DOMContentLoaded', () => {
+            initPageTypeToggles();
+            generateAdventure(false);
+        });
+    </script>
+</body>
+</html>
