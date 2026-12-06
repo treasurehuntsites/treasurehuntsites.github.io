@@ -1595,6 +1595,7 @@
                 }
                 delete normalized.cloudId;
                 delete normalized.authorId;
+                delete normalized.authorOverride;
                 return normalized;
             };
 
@@ -1611,6 +1612,7 @@
                 duplicated.isPrivate = Boolean(rawDocData.isPrivate ?? duplicated.isPrivate ?? false);
                 delete duplicated.cloudId;
                 delete duplicated.authorId;
+                delete duplicated.authorOverride;
                 return duplicated;
             };
 
@@ -2036,7 +2038,11 @@
                 if (isAdminUser(user)) return true;
                 return isGameCreatedByAuthUser(game, user);
             };
+            const LEADERBOARD_ADMIN_PIN_TYPES = ['money_radar', 'secret_money'];
             const collectAdminUidsFromPublishedGames = (games, user = null) => {
+                if (window.__adventureCardPlayers?.collectAdminUidsFromPublishedGames) {
+                    return window.__adventureCardPlayers.collectAdminUidsFromPublishedGames(games, user);
+                }
                 const adminUids = new Set();
                 if (isAdminUser(user) && typeof user?.uid === 'string' && user.uid.trim()) {
                     adminUids.add(user.uid.trim());
@@ -2045,7 +2051,7 @@
                 games.forEach((game) => {
                     if (!game || typeof game !== 'object') return;
                     const pinType = normalizeMapPinType(game.config?.mapPinType);
-                    const hasAdminPin = ADMIN_ONLY_PIN_TYPES.includes(pinType);
+                    const hasAdminPin = LEADERBOARD_ADMIN_PIN_TYPES.includes(pinType);
                     const hasAdminOverride = typeof game.config?.authorOverride === 'string' && game.config.authorOverride.trim().length > 0;
                     if (!hasAdminPin && !hasAdminOverride) return;
                     const docAuthorId = typeof game.authorId === 'string' ? game.authorId.trim() : '';
@@ -2065,25 +2071,37 @@
                 if (!normalizedName) return false;
                 return HIDDEN_NON_ADMIN_PLAYER_NAMES.includes(normalizedName);
             };
-            const isLeaderboardPlayerAdmin = (player, adminUids = null) => {
+            const isLeaderboardPlayerAdmin = (player, adminUids = null, user = currentUser) => {
+                if (window.__adventureCardPlayers?.isLeaderboardPlayerAdmin) {
+                    return window.__adventureCardPlayers.isLeaderboardPlayerAdmin(player, adminUids, user);
+                }
                 if (!player || typeof player !== 'object') return false;
                 if (player.isAdmin === true) return true;
                 if (typeof player.role === 'string' && player.role.trim().toLowerCase() === 'admin') return true;
                 if (typeof player.email === 'string' && player.email.trim().toLowerCase() === DEFAULT_ADMIN_EMAIL.toLowerCase()) return true;
+                if (player.isAdmin === false) return false;
+                const cleanEmail = typeof player.email === 'string' && player.email.includes('@') ? player.email.trim().toLowerCase() : '';
+                if (cleanEmail && cleanEmail !== DEFAULT_ADMIN_EMAIL.toLowerCase()) return false;
                 const pid = typeof player.id === 'string' ? player.id.trim() : '';
                 if (!pid) return false;
-                if (isAdminUser(currentUser) && pid === currentUser.uid.trim()) return true;
+                if (isAdminUser(user) && pid === user.uid.trim()) return true;
                 if (adminUids && adminUids.has(pid)) return true;
                 return false;
             };
             const shouldHideLeaderboardPlayerFromViewer = (player, { user = currentUser, adminUids = null } = {}) => {
+                if (window.__adventureCardPlayers?.shouldHideLeaderboardPlayerFromViewer) {
+                    return window.__adventureCardPlayers.shouldHideLeaderboardPlayerFromViewer(player, { user, adminUids });
+                }
                 if (!player || typeof player !== 'object') return true;
                 if (isAdminUser(user)) return false;
                 if (isHiddenPlayerNameForNonAdmin(player)) return true;
-                if (isLeaderboardPlayerAdmin(player, adminUids)) return true;
+                if (isLeaderboardPlayerAdmin(player, adminUids, user)) return true;
                 return false;
             };
             const filterVisibleLeaderboardPlayers = ({ leaderboardPlayers = [], publishedGames = [], user = currentUser }) => {
+                if (window.__adventureCardPlayers?.filterVisibleLeaderboardPlayers) {
+                    return window.__adventureCardPlayers.filterVisibleLeaderboardPlayers({ leaderboardPlayers, publishedGames, user });
+                }
                 if (!Array.isArray(leaderboardPlayers) || leaderboardPlayers.length === 0) return [];
                 if (isAdminUser(user)) return leaderboardPlayers.filter((p) => Boolean(p && typeof p === 'object'));
                 const adminUids = collectAdminUidsFromPublishedGames(publishedGames, user);
@@ -3597,8 +3615,10 @@
                     
                     players.sort((a, b) => {
                         if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
-                        const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-                        const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+                        const parsedA = a.updatedAt ? Date.parse(a.updatedAt) : 0;
+                        const parsedB = b.updatedAt ? Date.parse(b.updatedAt) : 0;
+                        const timeA = Number.isFinite(parsedA) ? parsedA : 0;
+                        const timeB = Number.isFinite(parsedB) ? parsedB : 0;
                         return timeB - timeA;
                     });
                     
