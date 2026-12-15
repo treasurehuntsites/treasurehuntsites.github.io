@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Texas Hold'em Póker - Pass & Play</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1912;
+            color: #f8fafc;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* Pókerasztal posztó textúra és megjelenés */
+        .poker-table {
+            background: radial-gradient(circle at center, #1b5e3a 0%, #0f3d24 70%, #092616 100%);
+            border: 12px solid #3e2723;
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.8), 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 0 4px #271815;
+            border-radius: 140px;
+        }
+
+        @media (max-width: 640px) {
+            .poker-table {
+                border-radius: 60px;
+                border-width: 8px;
+            }
+        }
+
+        /* Kártyalap stílusok */
+        .playing-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(0,0,0,0.1);
+            transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+
+        .playing-card:hover {
+            transform: translateY(-4px);
+        }
+
+        /* Kártya hátlap */
+        .card-back {
+            background-color: #1e293b;
+            background-image: repeating-linear-gradient(45deg, #334155 25%, transparent 25%, transparent 75%, #334155 75%, #334155), repeating-linear-gradient(45deg, #334155 25%, #1e293b 25%, #1e293b 75%, #334155 75%, #334155);
+            background-position: 0 0, 8px 8px;
+            background-size: 16px 16px;
+            border: 2px solid #cbd5e1;
+        }
+
+        /* Egyedi gombok */
+        .btn-action {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+        }
+        .btn-action:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.4);
+        }
+        .btn-action:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* Zseton animáció */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(234, 179, 8, 0.4); }
+            50% { box-shadow: 0 0 25px rgba(234, 179, 8, 0.8); }
+        }
+        .active-player-ring {
+            animation: pulseGlow 2s infinite;
+            border-color: #eab308 !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- 1. KEZDŐKÉPERNYŐ / BEÁLLÍTÁSOK -->
+    <div id="setup-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4 backdrop-blur-md">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-600/20 text-emerald-400 text-3xl mb-3 border border-emerald-500/30">
+                    ♠️♥️
+                </div>
+                <h1 class="text-3xl font-black tracking-tight text-white">Texas Hold'em</h1>
+                <p class="text-slate-400 text-sm mt-1">Egykészülékes (Pass & Play) mód</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Játékosok száma</label>
+                    <div class="grid grid-cols-3 gap-2" id="player-count-selector">
+                        <button type="button" data-count="2" class="count-btn py-2.5 rounded-xl font-bold border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700">2 Fő</button>
+                        <button type="button" data-count="3" class="count-btn py-2.5 rounded-xl font-bold border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700">3 Fő</button>
+                        <button type="button" data-count="4" class="count-btn py-2.5 rounded-xl font-bold border border-emerald-500 bg-emerald-600 text-white shadow-lg">4 Fő</button>
+                    </div>
+                </div>
+
+                <div id="player-names-container" class="space-y-2.5">
+                    <!-- Dinamikusan generált név mezők -->
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Kezdő zseton</label>
+                        <select id="starting-chips" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-emerald-500">
+                            <option value="500">500 $</option>
+                            <option value="1000" selected>1 000 $</option>
+                            <option value="2500">2 500 $</option>
+                            <option value="5000">5 000 $</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Nagyvak (BB)</label>
+                        <select id="big-blind" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-emerald-500">
+                            <option value="10">10 $</option>
+                            <option value="20" selected>20 $</option>
+                            <option value="50">50 $</option>
+                            <option value="100">100 $</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button id="start-game-btn" class="w-full mt-4 py-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-lg rounded-2xl shadow-lg shadow-emerald-900/50 transition transform active:scale-95">
+                    Játék Indítása
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. KÉSZÜLÉK ÁTADÁSI FIGYELMEZTETÉS (ADATVÉDELMI PAJZS) -->
+    <div id="privacy-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950 p-6 text-center">
+        <div class="max-w-md w-full bg-slate-900 border-2 border-amber-500/50 rounded-3xl p-8 shadow-2xl">
+            <div class="w-20 h-20 mx-auto mb-5 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-4xl animate-bounce">
+                🙈
+            </div>
+            <p class="text-amber-400 font-bold uppercase tracking-widest text-xs mb-2">Készülék átadása</p>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mb-3">
+                Add át a készüléket neki:
+            </h2>
+            <div id="next-player-badge" class="inline-block bg-slate-800 border border-slate-700 px-6 py-3 rounded-2xl text-2xl font-black text-emerald-400 mb-6 shadow-inner">
+                Játékos 1
+            </div>
+            <p class="text-slate-400 text-sm mb-8 leading-relaxed">
+                Győződj meg róla, hogy a többi játékos nem néz a képernyőre, mielőtt felfeded a saját lapjaidat!
+            </p>
+            <button id="reveal-cards-btn" class="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-lg rounded-2xl shadow-lg shadow-amber-900/30 transition transform active:scale-95">
+                Igen, én vagyok az – Lapok mutatása
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. KÖR VÉGI EREDMÉNY / SHOWDOWN MODÁL -->
+    <div id="showdown-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-sm overflow-y-auto">
+        <div class="max-w-lg w-full bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl my-auto">
+            <div class="text-center mb-5">
+                <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2">Kör vége</span>
+                <h2 id="winner-announcement" class="text-2xl sm:text-3xl font-black text-white">Győztes kihirdetése</h2>
+                <p id="winning-hand-desc" class="text-amber-400 font-semibold mt-1">Póker kombináció</p>
+            </div>
+
+            <!-- Közös lapok emlékeztetőül -->
+            <div class="bg-slate-950/60 rounded-2xl p-3 mb-4 border border-slate-800">
+                <p class="text-[11px] text-slate-400 uppercase font-bold text-center mb-2">Asztalon lévő lapok</p>
+                <div id="showdown-community-cards" class="flex justify-center gap-1.5 sm:gap-2"></div>
+            </div>
+
+            <!-- Játékosok lapjai -->
+            <div id="showdown-players-list" class="space-y-2.5 mb-6 max-h-60 overflow-y-auto pr-1">
+                <!-- Dinamikus tartalom -->
+            </div>
+
+            <button id="next-hand-btn" class="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg rounded-2xl shadow-lg transition transform active:scale-95">
+                Következő leosztás
+            </button>
+        </div>
+    </div>
+
+    <!-- 4. JÁTÉK VÉGE (GYŐZTES) KÉPERNYŐ -->
+    <div id="gameover-screen" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950 p-6 text-center">
+        <div class="max-w-md w-full bg-slate-900 border-2 border-emerald-500 rounded-3xl p-8 shadow-2xl">
+            <div class="text-6xl mb-4">🏆</div>
+            <h2 class="text-3xl font-black text-white mb-2">A Bajnok:</h2>
+            <p id="champion-name" class="text-3xl font-black text-emerald-400 mb-4">Játékos</p>
+            <p class="text-slate-400 text-sm mb-8">Minden más játékos kifogyott a zsetonokból!</p>
+            <button onclick="location.reload()" class="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg rounded-2xl shadow-lg transition">
+                Új játék indítása
+            </button>
+        </div>
+    </div>
+
+    <!-- FŐ JÁTÉKTÉR -->
+    <header class="w-full px-4 py-3 bg-slate-950/80 border-b border-slate-800/80 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+            <span class="text-xl">♠️</span>
+            <span class="font-black tracking-tight text-white text-sm sm:text-base">HOLD'EM</span>
+            <span id="phase-badge" class="ml-2 px-2.5 py-0.5 rounded-full bg-emerald-900/60 border border-emerald-500/30 text-emerald-300 text-xs font-bold uppercase">
+                Pre-Flop
+            </span>
+        </div>
+        <div class="flex items-center gap-3 text-xs sm:text-sm">
+            <div class="text-slate-400">Vakok: <span id="blinds-display" class="text-white font-bold">10/20 $</span></div>
+            <button id="quit-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 border border-slate-700 text-xs font-semibold transition">
+                Új játék
+            </button>
+        </div>
+    </header>
+
+    <!-- JÁTÉKOSOK ÁLLAPOTSORA (FELSŐ SÁV) -->
+    <section class="w-full max-w-4xl mx-auto px-3 pt-3">
+        <div id="players-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <!-- Dinamikus játékos kártyák -->
+        </div>
+    </section>
+
+    <!-- PÓKERASZTAL KÖZÉPSŐ RÉSZ (KÖZÖS LAPOK ÉS KASSZA) -->
+    <main class="flex-1 flex flex-col items-center justify-center px-3 py-4 w-full max-w-4xl mx-auto">
+        <div class="poker-table w-full py-6 sm:py-10 px-4 flex flex-col items-center justify-center relative">
+            
+            <!-- Kassza (Pot) -->
+            <div class="bg-slate-950/75 border border-amber-500/40 px-5 py-1.5 rounded-full mb-4 sm:mb-6 flex items-center gap-2 shadow-lg">
+                <span class="text-amber-400 text-sm">🪙</span>
+                <span class="text-xs uppercase tracking-wider text-slate-300 font-bold">Kassza:</span>
+                <span id="pot-amount" class="text-lg sm:text-xl font-black text-amber-400">0 $</span>
+            </div>
+
+            <!-- 5 Közös lap (Community Cards) -->
+            <div id="community-cards" class="flex items-center justify-center gap-1.5 sm:gap-3 min-h-[84px] sm:min-h-[112px]">
+                <!-- Dinamikus kártyák -->
+            </div>
+
+            <!-- Aktuális tét info -->
+            <div id="table-status-msg" class="mt-4 text-xs sm:text-sm font-semibold text-emerald-200/90 bg-black/30 px-4 py-1 rounded-full">
+                Várakozás a lépésre...
+            </div>
+        </div>
+    </main>
+
+    <!-- AKTÍV JÁTÉKOS KEZE ÉS AKCIÓGOMBOK (ALSÓ PANEL) -->
+    <footer class="w-full bg-slate-900/95 border-t border-slate-800 p-3 sm:p-5 backdrop-blur-md">
+        <div class="max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            
+            <!-- Saját lapok és kéz erősség -->
+            <div class="flex items-center gap-4 w-full sm:w-auto justify-center sm:justify-start">
+                <div id="active-player-cards" class="flex gap-2">
+                    <!-- 2 zárt lap -->
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="active-player-name" class="font-black text-lg text-white">Játékos</span>
+                        <span id="active-player-role" class="hidden px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase">Osztó</span>
+                    </div>
+                    <p class="text-emerald-400 font-bold text-sm">Egyenleg: <span id="active-player-chips">1000 $</span></p>
+                    <p id="hand-strength-hint" class="text-xs text-slate-400 mt-0.5 font-medium">Kombináció: -</p>
+                </div>
+            </div>
+
+            <!-- Licitáló vezérlők -->
+            <div class="w-full sm:w-auto flex flex-col gap-2">
+                <!-- Emelés csúszka -->
+                <div id="raise-controls" class="flex items-center gap-2 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                    <span class="text-xs font-bold text-slate-400 whitespace-nowrap">Emelés:</span>
+                    <input type="range" id="raise-slider" min="20" max="1000" step="10" value="40" class="w-full sm:w-32 accent-emerald-500 cursor-pointer">
+                    <span id="raise-value-display" class="text-xs font-black text-emerald-400 min-w-[52px] text-right">40 $</span>
+                </div>
+
+                <!-- Fő akció gombok -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btn-fold" class="btn-action py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm">
+                        Dobás
+                    </button>
+                    <button id="btn-check-call" class="btn-action py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-sm">
+                        Passz
+                    </button>
+                    <button id="btn-raise" class="btn-action py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm">
+                        Emelés
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * TEXAS HOLD'EM PÓKER MOTOR (PASS & PLAY)
+         * Teljes értékű póker logika, kéz-kiértékelő és adatvédelmi átadó képernyő.
+         */
+
+        // Kártya konstansok
+        const SUITS = [
+            { symbol: '♠', name: 'spades', color: 'text-slate-900' },
+            { symbol: '♥', name: 'hearts', color: 'text-rose-600' },
+            { symbol: '♦', name: 'diamonds', color: 'text-rose-600' },
+            { symbol: '♣', name: 'clubs', color: 'text-slate-900' }
+        ];
+
+        const RANKS = [
+            { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 4, label: '4' },
+            { value: 5, label: '5' }, { value: 6, label: '6' }, { value: 7, label: '7' },
+            { value: 8, label: '8' }, { value: 9, label: '9' }, { value: 10, label: '10' },
+            { value: 11, label: 'J' }, { value: 12, label: 'Q' }, { value: 13, label: 'K' },
+            { value: 14, label: 'A' }
+        ];
+
+        const HAND_NAMES = [
+            "Magas lap",
+            "Egy pár",
+            "Két pár",
+            "Drill (Három egyforma)",
+            "Sor (Straight)",
+            "Flöss (Flush)",
+            "Full House",
+            "Póker (Négy egyforma)",
+            "Színsor (Straight Flush)",
+            "Royal Flöss"
+        ];
+
+        // Játék állapot objektum
+        const state = {
+            players: [],
+            deck: [],
+            communityCards: [],
+            pot: 0,
+            currentBet: 0,
+            minRaise: 20,
+            bigBlind: 20,
+            dealerIndex: 0,
+            currentPlayerIndex: 0,
+            phase: 'PREFLOP', // PREFLOP, FLOP, TURN, RIVER, SHOWDOWN
+            cardsRevealed: false
+        };
+
+        // DOM elemek gyors elérése
+        const dom = {
+            setupScreen: document.getElementById('setup-screen'),
+            privacyScreen: document.getElementById('privacy-screen'),
+            showdownScreen: document.getElementById('showdown-screen'),
+            gameoverScreen: document.getElementById('gameover-screen'),
+            playerNamesContainer: document.getElementById('player-names-container'),
+            nextPlayerBadge: document.getElementById('next-player-badge'),
+            playersBar: document.getElementById('players-bar'),
+            communityCards: document.getElementById('community-cards'),
+            potAmount: document.getElementById('pot-amount'),
+            phaseBadge: document.getElementById('phase-badge'),
+            blindsDisplay: document.getElementById('blinds-display'),
+            tableStatusMsg: document.getElementById('table-status-msg'),
+            activePlayerCards: document.getElementById('active-player-cards'),
+            activePlayerName: document.getElementById('active-player-name'),
+            activePlayerRole: document.getElementById('active-player-role'),
+            activePlayerChips: document.getElementById('active-player-chips'),
+            handStrengthHint: document.getElementById('hand-strength-hint'),
+            raiseSlider: document.getElementById('raise-slider'),
+            raiseValueDisplay: document.getElementById('raise-value-display'),
+            btnFold: document.getElementById('btn-fold'),
+            btnCheckCall: document.getElementById('btn-check-call'),
+            btnRaise: document.getElementById('btn-raise')
+        };
+
+        // --- KEZDŐKÉPERNYŐ LOGIKA ---
+        let selectedPlayerCount = 4;
+
+        function renderNameInputs(count) {
+            dom.playerNamesContainer.innerHTML = '';
+            const defaultNames = ['Anna', 'Bence', 'Csaba', 'Dóra'];
+            const botNames = ['Robot 1', 'Robot 2', 'Robot 3'];
+
+            for (let i = 0; i < count; i++) {
+                const isFirst = i === 0;
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-2';
+                div.innerHTML = `
+                    <span class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">${i + 1}</span>
+                    <input type="text" value="${defaultNames[i]}" placeholder="${i + 1}. játékos neve" maxlength="14"
+                        class="player-name-input flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-semibold focus:outline-none focus:border-emerald-500 min-w-0">
+                    ${isFirst 
+                        ? '<span class="px-2.5 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-bold text-emerald-400 shrink-0">👤 Ember</span>'
+                        : `<button type="button" data-is-bot="false" data-human-name="${defaultNames[i]}" data-bot-name="${botNames[i - 1]}"
+                            class="role-toggle-btn px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition shrink-0">
+                            👤 Ember
+                           </button>`
+                    }
+                `;
+                dom.playerNamesContainer.appendChild(div);
+            }
+
+            // Ember / Bot váltó gombok eseménykezelése (max 3 bot garantálva, mert az 1. mindig ember)
+            document.querySelectorAll('.role-toggle-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const input = btn.parentElement.querySelector('.player-name-input');
+                    const currentlyBot = btn.dataset.isBot === 'true';
+                    
+                    if (!currentlyBot) {
+                        btn.dataset.isBot = 'true';
+                        btn.innerHTML = '🤖 Bot';
+                        btn.className = 'role-toggle-btn px-2.5 py-2 rounded-xl border border-indigo-500 bg-indigo-600/30 text-indigo-300 text-xs font-bold transition shrink-0';
+                        if (input.value === btn.dataset.humanName) {
+                            input.value = btn.dataset.botName;
+                        }
+                    } else {
+                        btn.dataset.isBot = 'false';
+                        btn.innerHTML = '👤 Ember';
+                        btn.className = 'role-toggle-btn px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition shrink-0';
+                        if (input.value === btn.dataset.botName) {
+                            input.value = btn.dataset.humanName;
+                        }
+                    }
+                });
+            });
+        }
+
+        document.querySelectorAll('.count-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.count-btn').forEach(b => {
+                    b.className = 'count-btn py-2.5 rounded-xl font-bold border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700';
+                });
+                btn.className = 'count-btn py-2.5 rounded-xl font-bold border border-emerald-500 bg-emerald-600 text-white shadow-lg';
+                selectedPlayerCount = parseInt(btn.dataset.count);
+                renderNameInputs(selectedPlayerCount);
+            });
+        });
+
+        // Alapértelmezett 4 fő betöltése
+        renderNameInputs(4);
+
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+            const rows = dom.playerNamesContainer.children;
+            const startChips = parseInt(document.getElementById('starting-chips').value);
+            state.bigBlind = parseInt(document.getElementById('big-blind').value);
+            state.minRaise = state.bigBlind;
+
+            state.players = Array.from(rows).map((row, idx) => {
+                const input = row.querySelector('.player-name-input');
+                const toggleBtn = row.querySelector('.role-toggle-btn');
+                const isBot = toggleBtn ? toggleBtn.dataset.isBot === 'true' : false;
+
+                return {
+                    id: idx,
+                    name: input.value.trim() || (isBot ? `Bot ${idx}` : `${idx + 1}. Játékos`),
+                    isBot: isBot,
+                    chips: startChips,
+                    cards: [],
+                    bet: 0,
+                    folded: false,
+                    allIn: false,
+                    acted: false,
+                    eliminated: false
+                };
+            });
+
+            state.dealerIndex = 0;
+            dom.blindsDisplay.textContent = `${state.bigBlind / 2}/${state.bigBlind} $`;
+            dom.setupScreen.classList.add('hidden');
+            startNewHand();
+        });
+
+        document.getElementById('quit-btn').addEventListener('click', () => {
+            clearTimeout(botTimeout);
+            dom.setupScreen.classList.remove('hidden');
+        });
+
+        // --- PAKLI ÉS OSZTÁS ---
+        function createAndShuffleDeck() {
+            const deck = [];
+            for (const suit of SUITS) {
+                for (const rank of RANKS) {
+                    deck.push({ suit, rank });
+                }
+            }
+            // Fisher-Yates keverés
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        function getNextActivePlayerIndex(fromIndex) {
+            const count = state.players.length;
+            for (let i = 1; i <= count; i++) {
+                const idx = (fromIndex + i) % count;
+                const p = state.players[idx];
+                if (!p.eliminated && !p.folded && !p.allIn) {
+                    return idx;
+                }
+            }
+            return -1;
+        }
+
+        function getNextSeatedPlayerIndex(fromIndex) {
+            const count = state.players.length;
+            for (let i = 1; i <= count; i++) {
+                const idx = (fromIndex + i) % count;
+                if (!state.players[idx].eliminated) {
+                    return idx;
+                }
+            }
+            return 0;
+        }
+
+        // --- ÚJ LEOSZTÁS INDÍTÁSA ---
+        function startNewHand() {
+            clearTimeout(botTimeout);
+            // Kiesett játékosok megjelölése
+            state.players.forEach(p => {
+                if (p.chips <= 0) p.eliminated = true;
+            });
+
+            const activeSeated = state.players.filter(p => !p.eliminated);
+            if (activeSeated.length <= 1) {
+                dom.championName.textContent = activeSeated[0] ? activeSeated[0].name : 'Nincs győztes';
+                dom.gameoverScreen.classList.remove('hidden');
+                return;
+            }
+
+            state.deck = createAndShuffleDeck();
+            state.communityCards = [];
+            state.pot = 0;
+            state.currentBet = 0;
+            state.minRaise = state.bigBlind;
+            state.phase = 'PREFLOP';
+            state.cardsRevealed = false;
+
+            // Játékosok kör eleji visszaállítása
+            state.players.forEach(p => {
+                p.cards = [];
+                p.bet = 0;
+                p.folded = p.eliminated;
+                p.allIn = false;
+                p.acted = false;
+                if (!p.eliminated) {
+                    p.cards = [state.deck.pop(), state.deck.pop()];
+                }
+            });
+
+            // Osztó léptetése
+            state.dealerIndex = getNextSeatedPlayerIndex(state.dealerIndex);
+
+            // Vakok (Blinds) levonása
+            const sbIndex = activeSeated.length === 2
+                ? state.dealerIndex
+                : getNextSeatedPlayerIndex(state.dealerIndex);
+            const bbIndex = getNextSeatedPlayerIndex(sbIndex);
+
+            postBlind(sbIndex, Math.floor(state.bigBlind / 2));
+            postBlind(bbIndex, state.bigBlind);
+
+            // Első cselekvő játékos a Nagyvak után
+            state.currentPlayerIndex = getNextActivePlayerIndex(bbIndex);
+
+            promptNextPlayer();
+        }
+
+        function postBlind(playerIdx, amount) {
+            const player = state.players[playerIdx];
+            const actual = Math.min(player.chips, amount);
+            player.chips -= actual;
+            player.bet += actual;
+            state.pot += actual;
+            if (player.bet > state.currentBet) {
+                state.currentBet = player.bet;
+            }
+            if (player.chips === 0) {
+                player.allIn = true;
+            }
+        }
+
+        // --- ADATVÉDELMI KÉPERNYŐ (KÉSZÜLÉK ÁTADÁS) ÉS BOT VEZÉRLÉS ---
+        let botTimeout = null;
+
+        function promptNextPlayer() {
+            clearTimeout(botTimeout);
+            state.cardsRevealed = false;
+            const currentPlayer = state.players[state.currentPlayerIndex];
+
+            if (!currentPlayer) return;
+
+            // Ha bot következik, nincs átadó képernyő, hanem gondolkodik és lép
+            if (currentPlayer.isBot) {
+                dom.privacyScreen.classList.add('hidden');
+                updateUI();
+                dom.tableStatusMsg.textContent = `🤖 ${currentPlayer.name} gondolkodik...`;
+                botTimeout = setTimeout(() => executeBotTurn(currentPlayer), 1100);
+                return;
+            }
+
+            // Frissítjük a hátteret, hogy a lapok rejtve legyenek
+            updateUI();
+
+            dom.nextPlayerBadge.textContent = currentPlayer.name;
+            dom.privacyScreen.classList.remove('hidden');
+        }
+
+        function executeBotTurn(bot) {
+            if (bot.folded || bot.allIn || bot.eliminated) {
+                advanceTurn();
+                return;
+            }
+
+            const toCall = state.currentBet - bot.bet;
+            const rand = Math.random();
+
+            // Kézerősség becslése (0.0 - 1.0 skálán)
+            let strength = 0.3;
+            if (state.phase === 'PREFLOP') {
+                const v1 = bot.cards[0].rank.value;
+                const v2 = bot.cards[1].rank.value;
+                const suited = bot.cards[0].suit.name === bot.cards[1].suit.name;
+                const isPair = v1 === v2;
+                strength = ((v1 + v2) / 28) + (isPair ? 0.35 : 0) + (suited ? 0.08 : 0);
+            } else {
+                const evalHand = evaluateBestHand([...bot.cards, ...state.communityCards]);
+                strength = Math.min(1, 0.25 + evalHand.rankIndex * 0.16);
+            }
+
+            // Döntéshozatal a kézerő és a megadandó tét aránya alapján
+            const potOdds = toCall > 0 ? toCall / (state.pot + toCall) : 0;
+
+            if (toCall === 0) {
+                // Ingyen passzolhat vagy nyithat
+                if (strength > 0.65 && rand > 0.35 && bot.chips > state.minRaise) {
+                    const raiseAmt = Math.min(bot.chips, state.minRaise * (rand > 0.75 ? 2 : 1));
+                    botMakeRaise(bot, bot.bet + raiseAmt);
+                } else {
+                    bot.acted = true;
+                    advanceTurn();
+                }
+            } else {
+                // Van tét előtte: dobás, tartás vagy visszaemelés
+                if (strength < 0.38 && toCall > state.bigBlind && rand > 0.15) {
+                    bot.folded = true;
+                    bot.acted = true;
+                    advanceTurn();
+                } else if (strength < potOdds + 0.12 && rand > 0.25) {
+                    bot.folded = true;
+                    bot.acted = true;
+                    advanceTurn();
+                } else if (strength > 0.78 && rand > 0.45 && bot.chips > toCall + state.minRaise) {
+                    const targetBet = Math.min(bot.bet + bot.chips, state.currentBet + state.minRaise);
+                    botMakeRaise(bot, targetBet);
+                } else {
+                    // Tartás (Call)
+                    const actualCall = Math.min(bot.chips, toCall);
+                    bot.chips -= actualCall;
+                    bot.bet += actualCall;
+                    state.pot += actualCall;
+                    if (bot.chips === 0) bot.allIn = true;
+                    bot.acted = true;
+                    advanceTurn();
+                }
+            }
+        }
+
+        function botMakeRaise(bot, targetTotalBet) {
+            const addedChips = targetTotalBet - bot.bet;
+            if (addedChips <= 0) {
+                bot.acted = true;
+                advanceTurn();
+                return;
+            }
+            const actualAdded = Math.min(bot.chips, addedChips);
+            bot.chips -= actualAdded;
+            bot.bet += actualAdded;
+            state.pot += actualAdded;
+
+            if (bot.bet > state.currentBet) {
+                state.minRaise = bot.bet - state.currentBet;
+                state.currentBet = bot.bet;
+                state.players.forEach(p => {
+                    if (p.id !== bot.id && !p.folded && !p.allIn) {
+                        p.acted = false;
+                    }
+                });
+            }
+            if (bot.chips === 0) bot.allIn = true;
+            bot.acted = true;
+            advanceTurn();
+        }
+
+        document.getElementById('reveal-cards-btn').addEventListener('click', () => {
+            dom.privacyScreen.classList.add('hidden');
+            state.cardsRevealed = true;
+            updateUI();
+        });
+
+        // --- JÁTÉKOS AKCIÓK (FOLD, CHECK/CALL, RAISE) ---
+        dom.raiseSlider.addEventListener('input', (e) => {
+            dom.raiseValueDisplay.textContent = `${e.target.value} $`;
+        });
+
+        dom.btnFold.addEventListener('click', () => {
+            const player = state.players[state.currentPlayerIndex];
+            if (player.isBot) return;
+            player.folded = true;
+            player.acted = true;
+            advanceTurn();
+        });
+
+        dom.btnCheckCall.addEventListener('click', () => {
+            const player = state.players[state.currentPlayerIndex];
+            if (player.isBot) return;
+            const toCall = state.currentBet - player.bet;
+
+            if (toCall > 0) {
+                const actualCall = Math.min(player.chips, toCall);
+                player.chips -= actualCall;
+                player.bet += actualCall;
+                state.pot += actualCall;
+                if (player.chips === 0) player.allIn = true;
+            }
+            player.acted = true;
+            advanceTurn();
+        });
+
+        dom.btnRaise.addEventListener('click', () => {
+            const player = state.players[state.currentPlayerIndex];
+            if (player.isBot) return;
+            const targetTotalBet = parseInt(dom.raiseSlider.value);
+            const addedChips = targetTotalBet - player.bet;
+
+            if (addedChips <= 0) return;
+
+            const actualAdded = Math.min(player.chips, addedChips);
+            player.chips -= actualAdded;
+            player.bet += actualAdded;
+            state.pot += actualAdded;
+
+            if (player.bet > state.currentBet) {
+                state.minRaise = player.bet - state.currentBet;
+                state.currentBet = player.bet;
+                // Mindenki másnak újra kell cselekednie
+                state.players.forEach(p => {
+                    if (p.id !== player.id && !p.folded && !p.allIn) {
+                        p.acted = false;
+                    }
+                });
+            }
+
+            if (player.chips === 0) player.allIn = true;
+            player.acted = true;
+            advanceTurn();
+        });
+
+        // --- KÖR LÉPTETÉSE ÉS FÁZISVÁLTÁS ---
+        function advanceTurn() {
+            const nonFolded = state.players.filter(p => !p.eliminated && !p.folded);
+
+            // Ha csak 1 játékos maradt játékban, azonnal nyer
+            if (nonFolded.length === 1) {
+                endHandEarly(nonFolded[0]);
+                return;
+            }
+
+            // Megnézzük, mindenki cselekedett-e és egyenlő-e a tét
+            const canActPlayers = nonFolded.filter(p => !p.allIn);
+            const allMatched = canActPlayers.every(p => p.acted && p.bet === state.currentBet);
+
+            if (allMatched || canActPlayers.length === 0) {
+                advancePhase();
+            } else {
+                const nextIdx = getNextActivePlayerIndex(state.currentPlayerIndex);
+                if (nextIdx === -1) {
+                    advancePhase();
+                } else {
+                    state.currentPlayerIndex = nextIdx;
+                    promptNextPlayer();
+                }
+            }
+        }
+
+        function advancePhase() {
+            // Tétek nullázása az új licitkörhöz
+            state.players.forEach(p => {
+                p.bet = 0;
+                p.acted = false;
+            });
+            state.currentBet = 0;
+            state.minRaise = state.bigBlind;
+
+            if (state.phase === 'PREFLOP') {
+                state.phase = 'FLOP';
+                state.communityCards.push(state.deck.pop(), state.deck.pop(), state.deck.pop());
+            } else if (state.phase === 'FLOP') {
+                state.phase = 'TURN';
+                state.communityCards.push(state.deck.pop());
+            } else if (state.phase === 'TURN') {
+                state.phase = 'RIVER';
+                state.communityCards.push(state.deck.pop());
+            } else if (state.phase === 'RIVER') {
+                state.phase = 'SHOWDOWN';
+                resolveShowdown();
+                return;
+            }
+
+            // Ha kevesebb mint 2 játékos tud még licitálni (pl. mindenki all-in), pörgessük végig a lapokat
+            const canAct = state.players.filter(p => !p.eliminated && !p.folded && !p.allIn);
+            if (canAct.length <= 1) {
+                updateUI();
+                setTimeout(advancePhase, 900);
+                return;
+            }
+
+            state.currentPlayerIndex = getNextActivePlayerIndex(state.dealerIndex);
+            promptNextPlayer();
+        }
+
+        // --- KÖR LEZÁRÁSA ÉS GYŐZTES KIÉRTÉKELÉSE ---
+        function endHandEarly(winner) {
+            clearTimeout(botTimeout);
+            winner.chips += state.pot;
+            state.cardsRevealed = true;
+            updateUI();
+
+            document.getElementById('winner-announcement').textContent = `${winner.name} nyerte a kasszát!`;
+            document.getElementById('winning-hand-desc').textContent = `Mindenki más dobott (+${state.pot} $)`;
+
+            renderShowdownModal([winner], true);
+        }
+
+        function resolveShowdown() {
+            clearTimeout(botTimeout);
+            const contenders = state.players.filter(p => !p.eliminated && !p.folded);
+
+            contenders.forEach(p => {
+                p.bestHand = evaluateBestHand([...p.cards, ...state.communityCards]);
+            });
+
+            // Legjobb kéz kiválasztása
+            contenders.sort((a, b) => compareHands(b.bestHand, a.bestHand));
+            const bestScore = contenders[0].bestHand;
+            const winners = contenders.filter(p => compareHands(p.bestHand, bestScore) === 0);
+
+            // Kassza elosztása (döntetlen esetén split pot)
+            const share = Math.floor(state.pot / winners.length);
+            const remainder = state.pot % winners.length;
+            winners.forEach((w, idx) => {
+                w.chips += share + (idx === 0 ? remainder : 0);
+            });
+
+            const winnerNames = winners.map(w => w.name).join(' & ');
+            document.getElementById('winner-announcement').textContent = winners.length > 1
+                ? `Döntetlen: ${winnerNames}`
+                : `${winnerNames} nyert!`;
+            document.getElementById('winning-hand-desc').textContent = `${bestScore.name} (+${state.pot} $)`;
+
+            renderShowdownModal(winners, false);
+        }
+
+        function renderShowdownModal(winners, earlyWin) {
+            const winnerIds = new Set(winners.map(w => w.id));
+
+            // Közös lapok a modálban
+            const commContainer = document.getElementById('showdown-community-cards');
+            commContainer.innerHTML = state.communityCards.length
+                ? state.communityCards.map(c => createCardHTML(c, true)).join('')
+                : '<span class="text-xs text-slate-500">Nem került sor közös lapokra</span>';
+
+            // Játékosok listája
+            const listContainer = document.getElementById('showdown-players-list');
+            listContainer.innerHTML = '';
+
+            state.players.filter(p => !p.eliminated).forEach(p => {
+                const isWinner = winnerIds.has(p.id);
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between p-3 rounded-2xl border ${isWinner ? 'bg-emerald-950/60 border-emerald-500' : 'bg-slate-950/60 border-slate-800'}`;
+
+                const handText = p.folded
+                    ? 'Dobta a lapokat'
+                    : (earlyWin ? 'Győztes (utolsó bennmaradó)' : (p.bestHand ? p.bestHand.name : ''));
+
+                row.innerHTML = `
+                    <div>
+                        <div class="font-bold text-sm text-white flex items-center gap-1.5">
+                            ${p.isBot ? '🤖 ' : ''}${p.name} ${isWinner ? '👑' : ''}
+                        </div>
+                        <div class="text-xs ${isWinner ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${handText}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Egyenleg: ${p.chips} $</div>
+                    </div>
+                    <div class="flex gap-1.5">
+                        ${p.folded
+                            ? '<span class="text-xs text-rose-400 font-semibold px-2">Dobva</span>'
+                            : p.cards.map(c => createCardHTML(c, true)).join('')
+                        }
+                    </div>
+                `;
+                listContainer.appendChild(row);
+            });
+
+            dom.showdownScreen.classList.remove('hidden');
+        }
+
+        document.getElementById('next-hand-btn').addEventListener('click', () => {
+            dom.showdownScreen.classList.add('hidden');
+            startNewHand();
+        });
+
+        // --- PÓKER KÉZ KIÉRTÉKELŐ ALGORITMUS (5-7 LAPBÓL A LEGJOBB 5) ---
+        function evaluateBestHand(cards) {
+            if (cards.length < 5) {
+                // Pre-flop esetére egyszerű magas lap / pár értékelés
+                const sorted = [...cards].sort((a, b) => b.rank.value - a.rank.value);
+                if (sorted.length === 2 && sorted[0].rank.value === sorted[1].rank.value) {
+                    return { rankIndex: 1, name: `Egy pár (${sorted[0].rank.label})`, tieBreakers: [sorted[0].rank.value] };
+                }
+                return { rankIndex: 0, name: `Magas lap (${sorted[0]?.rank.label || '-'})`, tieBreakers: sorted.map(c => c.rank.value) };
+            }
+
+            const combos = getCombinations(cards, 5);
+            let best = null;
+
+            for (const combo of combos) {
+                const evaluated = evaluate5Cards(combo);
+                if (!best || compareHands(evaluated, best) > 0) {
+                    best = evaluated;
+                }
+            }
+            return best;
+        }
+
+        function getCombinations(arr, k) {
+            const results = [];
+            function helper(start, combo) {
+                if (combo.length === k) {
+                    results.push([...combo]);
+                    return;
+                }
+                for (let i = start; i < arr.length; i++) {
+                    combo.push(arr[i]);
+                    helper(i + 1, combo);
+                    combo.pop();
+                }
+            }
+            helper(0, []);
+            return results;
+        }
+
+        function evaluate5Cards(cards) {
+            const sorted = [...cards].sort((a, b) => b.rank.value - a.rank.value);
+            const values = sorted.map(c => c.rank.value);
+            const suits = sorted.map(c => c.suit.name);
+
+            const isFlush = suits.every(s => s === suits[0]);
+
+            // Sor ellenőrzés (beleértve az A-2-3-4-5 kis sort is)
+            let isStraight = false;
+            let straightHigh = values[0];
+            const uniqueVals = [...new Set(values)];
+            if (uniqueVals.length === 5) {
+                if (values[0] - values[4] === 4) {
+                    isStraight = true;
+                } else if (values[0] === 14 && values[1] === 5 && values[2] === 4 && values[3] === 3 && values[4] === 2) {
+                    isStraight = true;
+                    straightHigh = 5;
+                }
+            }
+
+            // Gyakoriságok számolása
+            const counts = {};
+            values.forEach(v => counts[v] = (counts[v] || 0) + 1);
+            const groups = Object.entries(counts)
+                .map(([val, count]) => ({ val: parseInt(val), count }))
+                .sort((a, b) => b.count - a.count || b.val - a.val);
+
+            let rankIndex = 0;
+            let tieBreakers = groups.map(g => g.val);
+
+            if (isFlush && isStraight) {
+                rankIndex = straightHigh === 14 ? 9 : 8;
+                tieBreakers = [straightHigh];
+            } else if (groups[0].count === 4) {
+                rankIndex = 7;
+            } else if (groups[0].count === 3 && groups[1].count === 2) {
+                rankIndex = 6;
+            } else if (isFlush) {
+                rankIndex = 5;
+                tieBreakers = values;
+            } else if (isStraight) {
+                rankIndex = 4;
+                tieBreakers = [straightHigh];
+            } else if (groups[0].count === 3) {
+                rankIndex = 3;
+            } else if (groups[0].count === 2 && groups[1].count === 2) {
+                rankIndex = 2;
+            } else if (groups[0].count === 2) {
+                rankIndex = 1;
+            }
+
+            return {
+                rankIndex,
+                name: HAND_NAMES[rankIndex],
+                tieBreakers
+            };
+        }
+
+        function compareHands(a, b) {
+            if (a.rankIndex !== b.rankIndex) {
+                return a.rankIndex - b.rankIndex;
+            }
+            for (let i = 0; i < Math.min(a.tieBreakers.length, b.tieBreakers.length); i++) {
+                if (a.tieBreakers[i] !== b.tieBreakers[i]) {
+                    return a.tieBreakers[i] - b.tieBreakers[i];
+                }
+            }
+            return 0;
+        }
+
+        // --- FELÜLET (UI) KIRAJZOLÁSA ---
+        function createCardHTML(card, small = false, hidden = false) {
+            const sizeClass = small
+                ? 'w-10 h-14 text-xs'
+                : 'w-14 h-20 sm:w-20 sm:h-28 text-base sm:text-xl';
+
+            if (hidden || !card) {
+                return `<div class="${sizeClass} card-back rounded-lg shadow-md flex items-center justify-center">
+                    <span class="text-slate-400/30 text-lg">♠</span>
+                </div>`;
+            }
+
+            return `
+                <div class="${sizeClass} playing-card flex flex-col justify-between p-1.5 sm:p-2 ${card.suit.color} font-black select-none">
+                    <div class="leading-none text-left">
+                        <div>${card.rank.label}</div>
+                        <div class="${small ? 'text-[10px]' : 'text-xs sm:text-sm'}">${card.suit.symbol}</div>
+                    </div>
+                    <div class="self-center ${small ? 'text-base' : 'text-2xl sm:text-3xl'} leading-none">
+                        ${card.suit.symbol}
+                    </div>
+                    <div class="leading-none text-right rotate-180 hidden sm:block">
+                        <div>${card.rank.label}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateUI() {
+            // Fázis és kassza
+            const phaseNames = {
+                'PREFLOP': 'Pre-Flop',
+                'FLOP': 'Flop',
+                'TURN': 'Turn',
+                'RIVER': 'River',
+                'SHOWDOWN': 'Mutatás'
+            };
+            dom.phaseBadge.textContent = phaseNames[state.phase] || state.phase;
+            dom.potAmount.textContent = `${state.pot} $`;
+
+            // Játékosok sávja
+            dom.playersBar.innerHTML = '';
+            state.players.forEach((p, idx) => {
+                const isTurn = idx === state.currentPlayerIndex && state.phase !== 'SHOWDOWN';
+                const isDealer = idx === state.dealerIndex;
+                const card = document.createElement('div');
+                card.className = `p-2.5 rounded-2xl border transition-all ${
+                    p.eliminated ? 'bg-slate-950/40 border-slate-800/40 opacity-40' :
+                    p.folded ? 'bg-slate-900/50 border-slate-800 opacity-60' :
+                    isTurn ? 'bg-slate-800 border-amber-400 active-player-ring' :
+                    'bg-slate-900/90 border-slate-800'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-1 mb-1">
+                        <span class="font-bold text-xs sm:text-sm truncate text-white">${p.isBot ? '🤖 ' : ''}${p.name}</span>
+                        ${isDealer ? '<span class="w-4 h-4 rounded-full bg-amber-500 text-slate-950 font-black text-[10px] flex items-center justify-center shrink-0" title="Osztó">D</span>' : ''}
+                    </div>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-emerald-400 font-bold">${p.chips} $</span>
+                        <span class="text-slate-400 text-[11px]">
+                            ${p.eliminated ? 'Kiesett' : p.folded ? 'Dobta' : p.allIn ? 'ALL-IN' : p.bet > 0 ? `Tét: ${p.bet}$` : ''}
+                        </span>
+                    </div>
+                `;
+                dom.playersBar.appendChild(card);
+            });
+
+            // Közös lapok kirajzolása (5 hely)
+            dom.communityCards.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                if (state.communityCards[i]) {
+                    dom.communityCards.innerHTML += createCardHTML(state.communityCards[i], false, false);
+                } else {
+                    dom.communityCards.innerHTML += `<div class="w-14 h-20 sm:w-20 sm:h-28 rounded-lg border-2 border-dashed border-emerald-500/20 bg-black/15"></div>`;
+                }
+            }
+
+            // Aktív játékos panel
+            const activePlayer = state.players[state.currentPlayerIndex];
+            if (!activePlayer) return;
+
+            dom.activePlayerName.textContent = (activePlayer.isBot ? '🤖 ' : '') + activePlayer.name;
+            dom.activePlayerChips.textContent = `${activePlayer.chips} $`;
+
+            if (activePlayer.id === state.dealerIndex) {
+                dom.activePlayerRole.classList.remove('hidden');
+            } else {
+                dom.activePlayerRole.classList.add('hidden');
+            }
+
+            // Saját lapok mutatása csak emberi játékosnak, ha leokézta az adatvédelmi képernyőt
+            if (!activePlayer.isBot && state.cardsRevealed && activePlayer.cards.length === 2) {
+                dom.activePlayerCards.innerHTML = activePlayer.cards.map(c => createCardHTML(c, false, false)).join('');
+                const bestNow = evaluateBestHand([...activePlayer.cards, ...state.communityCards]);
+                dom.handStrengthHint.textContent = `Jelenlegi kéz: ${bestNow.name}`;
+            } else {
+                dom.activePlayerCards.innerHTML = createCardHTML(null, false, true) + createCardHTML(null, false, true);
+                dom.handStrengthHint.textContent = activePlayer.isBot ? 'Bot lépése folyamatban...' : 'Lapok rejtve';
+            }
+
+            // Gombok és csúszka beállítása (Bot körében letiltva)
+            const isBotTurn = activePlayer.isBot;
+            const toCall = state.currentBet - activePlayer.bet;
+            dom.tableStatusMsg.textContent = isBotTurn
+                ? `🤖 ${activePlayer.name} gondolkodik...`
+                : toCall > 0
+                    ? `${activePlayer.name} következik • Tartáshoz szükséges: ${toCall} $`
+                    : `${activePlayer.name} következik • Ingyen passzolhatsz vagy emelhetsz`;
+
+            dom.btnFold.disabled = isBotTurn;
+            dom.btnCheckCall.disabled = isBotTurn;
+
+            if (toCall === 0) {
+                dom.btnCheckCall.textContent = 'Passz';
+            } else if (toCall >= activePlayer.chips) {
+                dom.btnCheckCall.textContent = `All-In (${activePlayer.chips} $)`;
+            } else {
+                dom.btnCheckCall.textContent = `Tartás (${toCall} $)`;
+            }
+
+            // Emelés csúszka határértékei
+            const maxTotalBet = activePlayer.bet + activePlayer.chips;
+            const minTotalBet = Math.min(maxTotalBet, state.currentBet + state.minRaise);
+
+            if (isBotTurn || activePlayer.chips <= toCall) {
+                // Nem tud emelni, vagy épp bot lép
+                dom.btnRaise.disabled = true;
+                dom.raiseSlider.disabled = true;
+                dom.raiseValueDisplay.textContent = '-';
+            } else {
+                dom.btnRaise.disabled = false;
+                dom.raiseSlider.disabled = false;
+                dom.raiseSlider.min = minTotalBet;
+                dom.raiseSlider.max = maxTotalBet;
+                dom.raiseSlider.step = Math.max(5, Math.floor(state.bigBlind / 2));
+                dom.raiseSlider.value = minTotalBet;
+                dom.raiseValueDisplay.textContent = `${minTotalBet} $`;
+            }
+        }
+    </script>
+</body>
+</html>
