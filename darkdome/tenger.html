@@ -1,0 +1,2774 @@
+```html
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>A Kapitány Kabinja – 5 Perces Szabadulószoba</title>
+
+  <!-- Tailwind CSS betöltése -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cinzel (tengerészeti címek) és Inter (jól olvasható szöveg) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tone.js szintetizált hanghatásokhoz (külső hangfájl nélkül) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+
+  <style>
+    /* Alap beállítások és biztonságos kijelzőszél-változók */
+    :root {
+      color-scheme: dark;
+      --safe-top: max(6px, env(safe-area-inset-top));
+      --safe-right: max(8px, env(safe-area-inset-right));
+      --safe-bottom: max(6px, env(safe-area-inset-bottom));
+      --safe-left: max(8px, env(safe-area-inset-left));
+      --inv-w: clamp(114px, 18vw, 138px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #16110e;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+
+    .font-display {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    /* Teljes képernyős kabin háttérréteg */
+    #roomViewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #16110e;
+      touch-action: pan-y;
+      z-index: 0;
+    }
+
+    /* A fal belső tárgya aránytartó módon középen marad, míg a faburkolat/padló/plafon túlfut a szélekig */
+    #wallStage,
+    #glowStage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(max(8px, env(safe-area-inset-top)) + 82px) 10px calc(max(8px, env(safe-area-inset-bottom)) + 128px) 10px;
+    }
+
+    @media (min-width: 640px) {
+      #wallStage,
+      #glowStage {
+        padding: 64px 56px 148px 56px;
+      }
+    }
+
+    #wallStage svg,
+    #glowStage svg {
+      overflow: visible;
+    }
+
+    /* Finom belső peremárnyék a kabinhangulathoz */
+    .cabin-vignette {
+      box-shadow: inset 0 0 120px rgba(10, 6, 3, 0.45);
+    }
+
+    /* Lebegő áttetsző réz-tengerészeti üvegpanel */
+    .glass-hud {
+      background: rgba(18, 13, 10, 0.62);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+    }
+
+    /* Interaktív SVG elemek kiemelése */
+    .interactive {
+      cursor: pointer;
+      transition: filter 0.18s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    @media (hover: hover) {
+      .interactive:hover {
+        filter: drop-shadow(0 0 9px rgba(253, 224, 71, 0.72)) brightness(1.06);
+      }
+    }
+
+    .interactive:active {
+      filter: brightness(0.95);
+    }
+
+    /* Holdfény mód sötétítő réteg (lámpa eloltásakor) */
+    .moonlight-overlay {
+      background: radial-gradient(circle at 50% 42%, rgba(14, 48, 82, 0.62) 0%, rgba(5, 16, 36, 0.88) 100%);
+      transition: opacity 0.42s ease;
+    }
+
+    /* Foszforeszkáló tengeri tinta sötétben */
+    .glow-aqua {
+      filter: drop-shadow(0 0 7px rgba(56, 240, 255, 0.92)) drop-shadow(0 0 18px rgba(14, 165, 233, 0.62));
+      animation: glowPulse 2.3s ease-in-out infinite;
+    }
+
+    .glow-gold {
+      filter: drop-shadow(0 0 6px rgba(253, 224, 71, 0.92)) drop-shadow(0 0 16px rgba(245, 158, 11, 0.6));
+      animation: glowPulse 2.1s ease-in-out infinite;
+    }
+
+    @keyframes glowPulse {
+      0%, 100% { opacity: 0.86; }
+      50% { opacity: 1; }
+    }
+
+    /* Lámpa láng finom pislákolás */
+    @keyframes flicker {
+      0%, 100% { transform: scaleY(1); opacity: 0.95; }
+      50% { transform: scaleY(1.08); opacity: 1; }
+    }
+    .flame-flicker {
+      transform-origin: center bottom;
+      animation: flicker 1.1s ease-in-out infinite;
+    }
+
+    /* Falváltás animáció */
+    .slide-from-right {
+      animation: slideFromRight 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .slide-from-left {
+      animation: slideFromLeft 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    @keyframes slideFromRight {
+      from { opacity: 0.25; transform: translateX(38px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes slideFromLeft {
+      from { opacity: 0.25; transform: translateX(-38px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Rázkódás hibás kombinációnál / zárt tárgynál */
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .shake {
+      animation: shakeX 0.36s ease;
+    }
+
+    /* Finom billegés (kalap / palack / hordó) */
+    @keyframes bobWiggle {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-4deg); }
+      75% { transform: rotate(4deg); }
+    }
+    .wiggle {
+      transform-origin: 50% 60%;
+      animation: bobWiggle 0.35s ease;
+    }
+
+    /* Új tárgy beúszása az eszköztárba */
+    @keyframes popIn {
+      0% { transform: scale(0.45); opacity: 0; }
+      72% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Visszaszámláló vészjelzés */
+    @keyframes timerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .timer-urgent {
+      animation: timerPulse 1s infinite;
+    }
+
+    /* Első tárgy finom pulzálása */
+    @keyframes slotHint {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.65); }
+      50% { box-shadow: 0 0 0 5px rgba(251, 191, 36, 0); }
+    }
+    .slot-pulse {
+      animation: slotHint 1.6s infinite;
+    }
+
+    /* Réz gombok 3D nyomásérzettel */
+    .game-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .game-btn:active {
+      transform: translateY(2px);
+    }
+
+    .dial-btn {
+      box-shadow: 0 3px 0 #1c1917;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    }
+    .dial-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #1c1917;
+    }
+
+    /* Vékony görgetősáv eszköztárhoz */
+    .inv-scroll::-webkit-scrollbar {
+      height: 5px;
+      width: 4px;
+    }
+    .inv-scroll::-webkit-scrollbar-thumb {
+      background: rgba(251, 191, 36, 0.35);
+      border-radius: 999px;
+    }
+
+    /* Távcső kör alakú lencse effekt */
+    .spyglass-lens {
+      box-shadow:
+        inset 0 0 42px rgba(0, 0, 0, 0.85),
+        inset 0 0 8px rgba(251, 191, 36, 0.4),
+        0 0 0 8px #78350f,
+        0 0 0 12px #ca8a04,
+        0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    /* ------------------------------------------------------------
+     * TELEFON FEKVŐ (LANDSCAPE) OPTIMALIZÁLÁS
+     * Teljes képernyős szoba hátul, lebegő HUD & 2 oszlopos eszköztár
+     * ------------------------------------------------------------ */
+    @media (orientation: landscape) and (max-height: 540px) {
+      body.cabin-body .game-header {
+        flex-wrap: nowrap;
+        align-items: center;
+        padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+        gap: 8px;
+      }
+
+      body.cabin-body .hud-left-cluster,
+      body.cabin-body .hud-right-cluster {
+        padding: 4px 6px;
+        border-radius: 12px;
+        gap: 6px;
+      }
+
+      body.cabin-body #timerBox {
+        padding: 2px 8px;
+        gap: 5px;
+        border-radius: 9px;
+      }
+
+      body.cabin-body #timerText {
+        font-size: 0.96rem;
+        line-height: 1.2rem;
+      }
+
+      body.cabin-body .hud-wall-inline {
+        display: flex;
+        padding: 2px 8px;
+        border-radius: 9px;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      body.cabin-body #wallLabel {
+        font-size: 0.7rem;
+        max-width: 155px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      body.cabin-body .hud-wall-mobile-row {
+        display: none;
+      }
+
+      body.cabin-body #hintBtn,
+      body.cabin-body #pauseBtn {
+        padding: 5px 9px;
+        border-radius: 9px;
+        font-size: 0.74rem;
+      }
+
+      body.cabin-body #soundBtn {
+        padding: 5px;
+        border-radius: 9px;
+      }
+
+      /* A szoba tartalma pontosan elfér a jobb oldali eszköztártól balra */
+      body.cabin-body #wallStage,
+      body.cabin-body #glowStage {
+        padding:
+          calc(var(--safe-top) + 6px)
+          calc(var(--safe-right) + var(--inv-w) + 10px)
+          var(--safe-bottom)
+          var(--safe-left);
+      }
+
+      body.cabin-body #prevWallBtn {
+        left: var(--safe-left);
+        width: 2.15rem;
+        height: 2.9rem;
+        border-radius: 0.75rem;
+      }
+
+      body.cabin-body #nextWallBtn {
+        right: calc(var(--safe-right) + var(--inv-w) + 6px);
+        width: 2.15rem;
+        height: 2.9rem;
+        border-radius: 0.75rem;
+      }
+
+      body.cabin-body #messageBar {
+        left: var(--safe-left);
+        right: calc(var(--safe-right) + var(--inv-w) + 12px);
+        bottom: var(--safe-bottom);
+        padding-left: 0;
+        padding-right: 0;
+      }
+
+      body.cabin-body #messageBar > div {
+        max-width: 32rem;
+        padding: 5px 10px;
+        border-radius: 12px;
+        gap: 6px;
+      }
+
+      body.cabin-body #messageText {
+        font-size: 0.72rem;
+        line-height: 1.25;
+      }
+
+      /* Jobb oldalon lebegő 2 oszlopos eszköztár */
+      body.cabin-body .inventory-panel {
+        top: calc(var(--safe-top) + 42px);
+        right: var(--safe-right);
+        bottom: var(--safe-bottom);
+        left: auto;
+        transform: none;
+        width: var(--inv-w);
+        max-width: none;
+        padding: 7px;
+        gap: 5px;
+        border-radius: 14px;
+      }
+
+      body.cabin-body .inv-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+      }
+
+      body.cabin-body .inv-header-left {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 3px;
+      }
+
+      body.cabin-body .inv-header-actions {
+        width: 100%;
+      }
+
+      body.cabin-body #inspectBtn {
+        width: 100%;
+        padding: 3px 6px;
+        font-size: 0.66rem;
+      }
+
+      body.cabin-body #selectedBadge {
+        font-size: 0.62rem;
+        padding: 1px 6px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      body.cabin-body .inv-turn-btn {
+        display: none;
+      }
+
+      body.cabin-body #inventoryBar {
+        flex: 1 1 0%;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        align-content: start;
+        padding-bottom: 0;
+      }
+
+      body.cabin-body #inventoryBar .inv-slot,
+      body.cabin-body #inventoryBar .inv-slot-empty {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1 / 1;
+        padding: 3px;
+        border-radius: 10px;
+      }
+
+      body.cabin-body #inventoryBar .inv-slot-icon {
+        width: 1.75rem;
+        height: 1.75rem;
+      }
+
+      body.cabin-body #inventoryBar .inv-slot-label {
+        font-size: 0.52rem;
+        margin-top: 1px;
+      }
+
+      /* Indító, Szünet, Végeredmény overlay-ek fekvő módban */
+      body.cabin-body #startOverlay,
+      body.cabin-body #pauseOverlay,
+      body.cabin-body #endOverlay,
+      body.cabin-body #chestModal,
+      body.cabin-body #spyglassModal,
+      body.cabin-body #inspectModal {
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(12px, env(safe-area-inset-right))
+          max(8px, env(safe-area-inset-bottom))
+          max(12px, env(safe-area-inset-left));
+        overflow-y: auto;
+      }
+
+      body.cabin-body .start-card,
+      body.cabin-body .end-card {
+        max-width: 40rem;
+        padding: 1rem 1.2rem;
+        border-radius: 1.25rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 1rem;
+        align-items: center;
+        text-align: left;
+      }
+
+      body.cabin-body .start-card .start-icon,
+      body.cabin-body .end-card #endIconBox {
+        margin-left: 0;
+        margin-right: 0;
+        margin-bottom: 0.45rem;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 0.85rem;
+      }
+
+      body.cabin-body .start-card h1,
+      body.cabin-body .end-card #endTitle {
+        font-size: 1.28rem;
+        line-height: 1.2;
+      }
+
+      body.cabin-body .start-card p,
+      body.cabin-body .end-card #endSubtitle {
+        margin-top: 0.35rem;
+        font-size: 0.74rem;
+        line-height: 1.35;
+      }
+
+      body.cabin-body .start-card .start-hints,
+      body.cabin-body .end-card .end-stats {
+        margin-top: 0;
+        gap: 0.375rem;
+      }
+
+      body.cabin-body .start-card #startBtn,
+      body.cabin-body .end-card #playAgainBtn {
+        margin-top: 0.65rem;
+        padding: 0.58rem 0.9rem;
+        font-size: 0.94rem;
+        border-radius: 0.85rem;
+      }
+
+      body.cabin-body .pause-card {
+        max-width: 24rem;
+        padding: 1rem 1.2rem;
+        border-radius: 1.25rem;
+      }
+
+      body.cabin-body .pause-card .pause-actions {
+        margin-top: 0.85rem;
+        flex-direction: row;
+        gap: 0.5rem;
+      }
+
+      /* Iránytűs kincsesláda-zár modál – kompakt fekvő kialakítás */
+      body.cabin-body #chestCard {
+        max-width: 31rem;
+        padding: 0.7rem 0.95rem;
+        border-radius: 1.2rem;
+        max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        overflow-y: auto;
+      }
+
+      body.cabin-body #chestCard .chest-header {
+        margin-bottom: 0.45rem;
+      }
+
+      body.cabin-body #chestCard .chest-header h3 {
+        font-size: 0.98rem;
+      }
+
+      body.cabin-body #chestCard #chestClueStrip {
+        margin-bottom: 0.45rem;
+        min-height: 22px;
+      }
+
+      body.cabin-body #chestCard .dial-grid {
+        gap: 0.45rem;
+        margin-bottom: 0.55rem;
+      }
+
+      body.cabin-body #chestCard .dial-col {
+        padding: 0.32rem;
+        border-radius: 0.8rem;
+      }
+
+      body.cabin-body #chestCard .dial-btn {
+        padding: 0.25rem 0;
+        min-height: 30px;
+      }
+
+      body.cabin-body #chestCard .dial-wheel {
+        width: 3.1rem;
+        height: 3.1rem;
+        margin: 0.2rem auto;
+      }
+
+      body.cabin-body #chestCard #chestUnlockBtn {
+        padding: 0.5rem 0.9rem;
+        font-size: 0.88rem;
+      }
+
+      /* Távcső modál – kétoszlopos fekvő nézet */
+      body.cabin-body #spyglassCard {
+        max-width: 34rem;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 1.1rem;
+        align-items: center;
+        padding: 0.75rem 1rem;
+        text-align: left;
+      }
+
+      body.cabin-body #spyglassLensWrap {
+        width: min(215px, calc(100dvh - 52px));
+        height: min(215px, calc(100dvh - 52px));
+        margin: 0;
+      }
+
+      /* Tárgy közelkép modál – kétoszlopos fekvő kialakítás */
+      body.cabin-body #inspectCard {
+        max-width: 30rem;
+        padding: 0.9rem 1rem;
+        border-radius: 1.25rem;
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 0.9rem;
+        align-items: center;
+        text-align: left;
+        max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        overflow-y: auto;
+      }
+
+      body.cabin-body #inspectVisual {
+        margin-bottom: 0;
+        min-height: 108px;
+        padding: 0.65rem;
+      }
+
+      body.cabin-body #inspectVisual > div {
+        width: 4.5rem;
+        height: 4.5rem;
+      }
+
+      body.cabin-body #inspectTitle {
+        font-size: 1.02rem;
+      }
+
+      body.cabin-body #inspectDesc {
+        margin-top: 0.35rem;
+        font-size: 0.78rem;
+        line-height: 1.35;
+      }
+
+      body.cabin-body #closeInspectBtn {
+        margin-top: 0.65rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.85rem;
+      }
+    }
+
+    @media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
+      body.cabin-body .pause-label {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body class="cabin-body">
+
+  <!-- TELJES KÉPERNYŐS KABIN HÁTTÉRRÉTEG -->
+  <div id="roomViewport" class="select-none">
+    <!-- Dinamikusan generált SVG kabinfal -->
+    <div id="wallStage" class="z-0"></div>
+
+    <!-- Holdfény mód sötétítő réteg -->
+    <div id="darkOverlay" class="moonlight-overlay pointer-events-none fixed inset-0 z-[2] opacity-0"></div>
+
+    <!-- Foszforeszkáló nyomok és holdfénypászmák (ugyanazzal a viewBox-szal) -->
+    <div id="glowStage" class="pointer-events-none z-[3] opacity-0 transition-opacity duration-300"></div>
+
+    <!-- Peremárnyék -->
+    <div class="cabin-vignette pointer-events-none fixed inset-0 z-[4]"></div>
+  </div>
+
+  <!-- LEBEGŐ FELSŐ HUD SÁV -->
+  <header class="game-header pointer-events-none fixed top-0 inset-x-0 z-30 flex flex-wrap items-start justify-between gap-2 p-2 sm:p-3">
+    <!-- Bal csoport: Időmérő & Fal jelző -->
+    <div class="hud-left-cluster glass-hud pointer-events-auto flex items-center gap-2 rounded-2xl px-2 py-1.5 sm:px-2.5">
+      <div id="timerBox" class="flex items-center gap-2 bg-stone-950/80 border border-amber-400/25 rounded-xl px-2.5 py-1 sm:px-3 sm:py-1.5 shadow-inner">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="13" r="8"></circle>
+          <path d="M12 9v4l2.5 2.5"></path>
+          <path d="M9 2h6"></path>
+          <path d="M12 2v3"></path>
+        </svg>
+        <span id="timerText" class="font-display text-lg sm:text-xl font-bold tracking-wider text-amber-300 tabular-nums">05:00</span>
+      </div>
+
+      <div class="hud-wall-inline hidden sm:flex items-center gap-2 bg-stone-950/60 border border-amber-200/15 rounded-xl px-3 py-1.5">
+        <span id="wallDots" class="flex items-center gap-1.5"></span>
+        <span id="wallLabel" class="text-xs sm:text-sm font-semibold text-amber-50 whitespace-nowrap">1. fal – Kabinajtó</span>
+      </div>
+    </div>
+
+    <!-- Jobb csoport: Fény státusz, Tipp, Hang, Szünet -->
+    <div class="hud-right-cluster glass-hud pointer-events-auto flex items-center gap-1.5 sm:gap-2 rounded-2xl p-1.5">
+      <span id="lightStatusBadge" class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/30">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C9 6.5 7 9.8 7 13a5 5 0 0010 0c0-3.2-2-6.5-5-11z"/></svg>
+        Lámpafény
+      </span>
+
+      <button id="hintBtn" type="button" title="Tipp kérése"
+        class="game-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-teal-700/90 hover:bg-teal-600 text-white text-xs sm:text-sm font-semibold border border-teal-400/40 shadow-md">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+        </svg>
+        <span>Tipp</span>
+      </button>
+
+      <button id="soundBtn" type="button" title="Hang ki/be" aria-label="Hang ki vagy bekapcsolása"
+        class="game-btn p-2 rounded-xl bg-stone-800/85 hover:bg-stone-700 text-amber-100 border border-amber-300/20 shadow-md">
+        <svg id="soundOnIcon" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 010 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 010 14.14"></path>
+        </svg>
+        <svg id="soundOffIcon" class="w-4 h-4 sm:w-5 sm:h-5 hidden text-rose-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+
+      <button id="pauseBtn" type="button" title="Szünet"
+        class="game-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-stone-800/85 hover:bg-stone-700 text-amber-100 text-xs sm:text-sm font-semibold border border-amber-300/20 shadow-md">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+        <span class="pause-label hidden sm:inline">Szünet</span>
+      </button>
+    </div>
+
+    <!-- Álló mobilon külön kapszulában a fal neve -->
+    <div class="hud-wall-mobile-row w-full sm:hidden flex justify-center">
+      <div class="glass-hud pointer-events-auto inline-flex items-center gap-2 rounded-full px-3 py-1">
+        <span id="wallLabelMobile" class="text-xs font-semibold text-amber-50">1. fal – Kabinajtó</span>
+        <span id="wallDotsMobile" class="flex items-center gap-1.5"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- LEBEGŐ BALRA / JOBBRA NYILAK -->
+  <button id="prevWallBtn" type="button" aria-label="Fordulás balra"
+    class="game-btn fixed left-2 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-14 sm:w-12 sm:h-16 rounded-xl bg-stone-950/50 hover:bg-stone-950/80 backdrop-blur-sm border border-amber-300/30 text-amber-100 flex items-center justify-center shadow-lg">
+    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15 18 9 12 15 6"></polyline>
+    </svg>
+  </button>
+
+  <button id="nextWallBtn" type="button" aria-label="Fordulás jobbra"
+    class="game-btn fixed right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-14 sm:w-12 sm:h-16 rounded-xl bg-stone-950/50 hover:bg-stone-950/80 backdrop-blur-sm border border-amber-300/30 text-amber-100 flex items-center justify-center shadow-lg">
+    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </button>
+
+  <!-- LEBEGŐ ÜZENETBUBORÉK -->
+  <div id="messageBar" class="pointer-events-none fixed bottom-[134px] sm:bottom-[152px] inset-x-0 z-[35] flex justify-center px-3 opacity-0 translate-y-2 transition-all duration-200">
+    <div class="pointer-events-auto w-full max-w-xl flex items-center gap-2.5 bg-stone-950/90 backdrop-blur-md border border-amber-400/40 text-amber-50 rounded-2xl px-4 py-2.5 shadow-2xl">
+      <span id="messageIcon" class="text-amber-300 shrink-0"></span>
+      <p id="messageText" class="text-xs sm:text-sm font-medium leading-snug flex-1"></p>
+      <button id="closeMsgBtn" type="button" aria-label="Üzenet bezárása" class="text-stone-400 hover:text-white p-1 shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- LEBEGŐ ESZKÖZTÁR (álló/asztali nézetben alul, mobil fekvőben jobb oldalt 2 oszlopban) -->
+  <section class="inventory-panel glass-hud fixed bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-16px)] max-w-[46rem] rounded-2xl p-2.5 sm:p-3 flex flex-col gap-2">
+    <div class="inv-header flex items-center justify-between gap-2">
+      <div class="inv-header-left flex items-center gap-2 min-w-0">
+        <span class="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-200">Tárgyak</span>
+        <span id="selectedBadge" class="hidden text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-100 border border-amber-400/50 truncate"></span>
+      </div>
+
+      <div class="inv-header-actions flex items-center gap-1.5 shrink-0">
+        <button id="inspectBtn" type="button" class="hidden game-btn px-2.5 py-1 rounded-lg bg-stone-800/90 hover:bg-stone-700 text-xs font-semibold text-amber-200 border border-amber-300/25">
+          🔍 Megnéz
+        </button>
+        <button id="turnLeftTextBtn" type="button" class="inv-turn-btn game-btn px-2 sm:px-2.5 py-1 rounded-lg bg-stone-800/80 hover:bg-stone-700 text-xs font-semibold text-amber-50 border border-amber-300/20">
+          ← Balra
+        </button>
+        <button id="turnRightTextBtn" type="button" class="inv-turn-btn game-btn px-2 sm:px-2.5 py-1 rounded-lg bg-stone-800/80 hover:bg-stone-700 text-xs font-semibold text-amber-50 border border-amber-300/20">
+          Jobbra →
+        </button>
+      </div>
+    </div>
+
+    <!-- 8 fix méretű eszköztár rekesz -->
+    <div id="inventoryBar" class="inv-scroll flex items-center gap-2 sm:gap-2.5 overflow-x-auto pb-0.5"></div>
+  </section>
+
+  <!-- INDÍTÓ KÉPERNYŐ OVERLAY (áttetsző, mögötte látszik a kabin!) -->
+  <div id="startOverlay" class="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-stone-950/55 backdrop-blur-[4px] p-4">
+    <div class="start-card my-auto w-full max-w-md bg-stone-900/92 backdrop-blur-md border border-amber-400/30 rounded-3xl p-5 sm:p-7 text-center shadow-2xl">
+      <div class="start-left">
+        <div class="start-icon mx-auto w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-600 flex items-center justify-center shadow-lg shadow-amber-600/30 mb-3 sm:mb-4 text-stone-950">
+          <svg class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+          </svg>
+        </div>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-amber-100 tracking-wide">A Kapitány Kabinja</h1>
+        <p class="mt-2 text-xs sm:text-sm text-stone-200 leading-relaxed">
+          Rád zárták a vitorlás kapitányi kabinját! Vizsgáld át a <strong class="text-amber-300">4 falat</strong>, figyeld a <strong class="text-cyan-300">holdfényben izzó</strong> jeleket, törd fel az <strong class="text-amber-300">iránytűs ládát</strong>, és szökj meg 5 perc alatt!
+        </p>
+      </div>
+      <div class="start-right">
+        <div class="start-hints mt-4 grid grid-cols-3 gap-2 text-[11px] sm:text-xs text-stone-200 text-center">
+          <div class="bg-stone-800/85 rounded-xl p-2 border border-amber-300/15">
+            <div class="font-bold text-amber-300">← / →</div>
+            <div>Falváltás</div>
+          </div>
+          <div class="bg-stone-800/85 rounded-xl p-2 border border-amber-300/15">
+            <div class="font-bold text-teal-300">Távcső</div>
+            <div>Ablakon át</div>
+          </div>
+          <div class="bg-stone-800/85 rounded-xl p-2 border border-amber-300/15">
+            <div class="font-bold text-rose-300">05:00</div>
+            <div>Időlimit</div>
+          </div>
+        </div>
+        <button id="startBtn" type="button"
+          class="game-btn mt-5 w-full py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-stone-950 font-display font-bold text-base sm:text-lg shadow-lg shadow-amber-600/25 border-b-4 border-amber-800">
+          Vitorlát bontunk!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SZÜNET OVERLAY -->
+  <div id="pauseOverlay" class="hidden fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-stone-950/75 backdrop-blur-md p-4">
+    <div class="pause-card my-auto w-full max-w-sm bg-stone-900/95 border border-amber-400/25 rounded-3xl p-6 text-center shadow-2xl">
+      <div class="mx-auto w-12 h-12 rounded-2xl bg-stone-800 border border-amber-400/30 flex items-center justify-center text-amber-300 mb-3">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+      </div>
+      <h2 class="font-display text-2xl font-bold text-amber-100">Szünet</h2>
+      <p class="mt-1.5 text-sm text-stone-300">A homokóra megállt. Folytasd, amikor készen állsz!</p>
+      <div class="pause-actions mt-5 flex flex-col gap-2.5">
+        <button id="resumeBtn" type="button"
+          class="game-btn w-full py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold border-b-4 border-amber-700">
+          Folytatás
+        </button>
+        <button id="restartFromPauseBtn" type="button"
+          class="game-btn w-full py-2.5 rounded-2xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold border border-stone-600">
+          Újrakezdés elölről
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GYŐZELEM / IDŐ LEJÁRT OVERLAY -->
+  <div id="endOverlay" class="hidden fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-stone-950/78 backdrop-blur-md p-4">
+    <div class="end-card my-auto w-full max-w-md bg-stone-900/95 border border-amber-400/30 rounded-3xl p-5 sm:p-7 text-center shadow-2xl">
+      <div class="end-left">
+        <div id="endIconBox" class="mx-auto w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center shadow-lg mb-3"></div>
+        <h2 id="endTitle" class="font-display text-2xl sm:text-3xl font-bold text-amber-50"></h2>
+        <p id="endSubtitle" class="mt-2 text-xs sm:text-sm text-stone-300"></p>
+      </div>
+      <div class="end-right">
+        <div class="end-stats mt-4 grid grid-cols-3 gap-2 text-center">
+          <div class="bg-stone-800/85 border border-stone-700 rounded-xl p-2.5">
+            <div id="endStatTime" class="font-display text-base sm:text-lg font-bold text-amber-300">--:--</div>
+            <div class="text-[11px] text-stone-400">Hátralévő idő</div>
+          </div>
+          <div class="bg-stone-800/85 border border-stone-700 rounded-xl p-2.5">
+            <div id="endStatHints" class="font-display text-base sm:text-lg font-bold text-teal-300">0</div>
+            <div class="text-[11px] text-stone-400">Tipp használva</div>
+          </div>
+          <div class="bg-stone-800/85 border border-stone-700 rounded-xl p-2.5">
+            <div id="endStatSecret" class="font-display text-base sm:text-lg font-bold text-yellow-300">0/1</div>
+            <div class="text-[11px] text-stone-400">Arany dublon</div>
+          </div>
+        </div>
+        <button id="playAgainBtn" type="button"
+          class="game-btn mt-5 w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-stone-950 font-display font-bold text-base sm:text-lg border-b-4 border-teal-800 shadow-lg">
+          Újra játszom
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4-IRÁNYÚ IRÁNYTŰS KINCSESLÁDA-ZÁR MODÁL -->
+  <div id="chestModal" class="hidden fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-stone-950/82 backdrop-blur-sm p-3 sm:p-4">
+    <div id="chestCard" class="my-auto w-full max-w-md bg-gradient-to-b from-stone-800 to-stone-900 border-2 border-amber-500/60 rounded-3xl p-4 sm:p-5 shadow-2xl">
+      <div class="chest-header flex items-center justify-between mb-2.5">
+        <div>
+          <h3 class="font-display text-lg font-bold text-amber-200 leading-tight">Iránytűs zár</h3>
+          <p class="text-[11px] text-stone-300">Állítsd be a 4 égtájat (I. → II. → III. → IV.)</p>
+        </div>
+        <button id="closeChestBtn" type="button" class="p-2 rounded-xl bg-stone-700 hover:bg-stone-600 text-amber-100" aria-label="Zár bezárása">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Összegyűjtött irány-nyomok összegzése -->
+      <div id="chestClueStrip" class="flex flex-wrap items-center justify-center gap-1.5 mb-3 min-h-[24px]"></div>
+
+      <!-- 4 forgatható réz iránytű tárcsa -->
+      <div id="dialGrid" class="dial-grid grid grid-cols-4 gap-2 sm:gap-3 mb-4">
+        <!-- JS rendereli a 4 égtáj tárcsát -->
+      </div>
+
+      <button id="chestUnlockBtn" type="button"
+        class="game-btn w-full py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-stone-950 font-display font-bold text-base border-b-4 border-amber-800 shadow-lg">
+        Láda nyitása
+      </button>
+    </div>
+  </div>
+
+  <!-- TÁVCSŐ NÉZET MODÁL (2. fal tatablakán keresztül a világítótoronyra) -->
+  <div id="spyglassModal" class="hidden fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-stone-950/88 backdrop-blur-sm p-3 sm:p-4">
+    <div id="spyglassCard" class="my-auto w-full max-w-sm bg-stone-900/92 border-2 border-amber-500/50 rounded-3xl p-4 sm:p-5 text-center shadow-2xl">
+      <div id="spyglassLensWrap" class="spyglass-lens mx-auto w-60 h-60 sm:w-64 sm:h-64 rounded-full overflow-hidden relative bg-slate-950 mb-4">
+        <svg viewBox="0 0 260 260" class="w-full h-full block">
+          <defs>
+            <linearGradient id="nightSkySpy" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#071329"/>
+              <stop offset="68%" stop-color="#0e3152"/>
+              <stop offset="100%" stop-color="#1b5470"/>
+            </linearGradient>
+            <linearGradient id="seaSpy" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0c4a6e"/>
+              <stop offset="100%" stop-color="#062236"/>
+            </linearGradient>
+            <radialGradient id="beaconGlow" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+              <stop offset="50%" stop-color="#facc15" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="#facc15" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- Éjszakai égbolt -->
+          <rect width="260" height="175" fill="url(#nightSkySpy)"/>
+          <circle cx="58" cy="48" r="18" fill="#fef9c3"/>
+          <circle cx="65" cy="43" r="15" fill="#091933"/>
+          <g fill="#fef9c3" opacity="0.85">
+            <circle cx="190" cy="42" r="2"/>
+            <circle cx="132" cy="30" r="1.5"/>
+            <circle cx="212" cy="88" r="2"/>
+            <circle cx="42" cy="112" r="1.6"/>
+            <circle cx="102" cy="72" r="1.4"/>
+          </g>
+          <!-- Sziklasziget és világítótorony -->
+          <path d="M55 178 Q92 142 135 148 Q182 140 212 178 Z" fill="#0f172a"/>
+          <!-- Fénypászma -->
+          <polygon points="130,90 26,64 26,118" fill="#fef08a" opacity="0.18"/>
+          <polygon points="130,90 236,58 236,120" fill="#fef08a" opacity="0.24"/>
+          <!-- Torony test -->
+          <polygon points="118,150 142,150 137,96 123,96" fill="#f1f5f9"/>
+          <rect x="120" y="114" width="20" height="12" fill="#dc2626"/>
+          <rect x="119" y="136" width="22" height="10" fill="#dc2626"/>
+          <!-- Torony lámpás -->
+          <rect x="121" y="84" width="18" height="12" rx="2" fill="#fef08a" stroke="#475569" stroke-width="2"/>
+          <polygon points="118,84 142,84 130,72" fill="#334155"/>
+          <circle cx="130" cy="90" r="34" fill="url(#beaconGlow)"/>
+          <!-- Nyom a sziklafalon nagy, éles felirattal -->
+          <rect x="64" y="156" width="132" height="32" rx="8" fill="#0f172a" opacity="0.9" stroke="#38bdf8" stroke-width="2"/>
+          <text x="130" y="178" text-anchor="middle" font-size="16" font-weight="800" fill="#7dd3fc" font-family="Cinzel, serif">III. = Ny ←</text>
+          <!-- Tenger hullámok -->
+          <rect y="182" width="260" height="80" fill="url(#seaSpy)"/>
+          <path d="M0 198 Q32 190 65 198 T130 198 T195 198 T260 198" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity="0.5"/>
+          <path d="M0 218 Q32 210 65 218 T130 218 T195 218 T260 218" fill="none" stroke="#7dd3fc" stroke-width="2" opacity="0.35"/>
+          <!-- Célkereszt szálkák -->
+          <line x1="130" y1="0" x2="130" y2="260" stroke="#facc15" stroke-width="1" opacity="0.25"/>
+          <line x1="0" y1="130" x2="260" y2="130" stroke="#facc15" stroke-width="1" opacity="0.25"/>
+          <circle cx="130" cy="130" r="98" fill="none" stroke="#facc15" stroke-width="1" opacity="0.25"/>
+        </svg>
+      </div>
+      <div>
+        <h3 class="font-display text-xl font-bold text-amber-200">Távoli világítótorony</h3>
+        <p class="mt-1.5 text-xs sm:text-sm text-stone-200 leading-relaxed">
+          A távcsövön át tisztán látszik a sziklára vésett jelzés: <strong class="text-sky-300">III. = Nyugat (Ny ←)</strong>! Feljegyezted a zsebedbe.
+        </p>
+        <button id="closeSpyglassBtn" type="button" class="game-btn mt-4 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold border-b-4 border-amber-700">
+          Rendben
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TÁRGY / JEGYZET KÖZELKÉP MODÁL -->
+  <div id="inspectModal" class="hidden fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-stone-950/82 backdrop-blur-sm p-3 sm:p-4">
+    <div id="inspectCard" class="my-auto w-full max-w-sm bg-stone-900 border border-amber-400/40 rounded-3xl p-5 text-center shadow-2xl">
+      <div id="inspectVisual" class="mx-auto mb-3 flex items-center justify-center min-h-[120px] rounded-2xl bg-stone-800/85 border border-stone-700 p-4"></div>
+      <div class="inspect-body">
+        <h3 id="inspectTitle" class="font-display text-xl font-bold text-amber-100"></h3>
+        <p id="inspectDesc" class="mt-2 text-sm text-stone-200 leading-relaxed"></p>
+        <button id="closeInspectBtn" type="button" class="game-btn mt-4 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold border-b-4 border-amber-700">
+          Rendben
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * A KAPITÁNY KABINJA – TELJES JÁTÉKLOGIKA
+     *
+     * Rejtvénylánc (100% determinisztikus, max 7 tárgy egyszerre a 8 rekeszben):
+     * 1. Fal (Kabinajtó): Hordón lévő vörös kendő eltolása -> Matrózkés.
+     * 3. Fal (Térképfal): Matrózkés használata a bekötött vászonzsákon -> Sárgaréz távcső.
+     * 2. Fal (Tatablak): Távcső használata az ablakon -> Világítótorony jelzés: III. = Ny.
+     * 2. Fal (Íróasztal): Bal fiók kinyitása -> Rézkulcs.
+     * 2. Fal (Íróasztal): Rézkulcs használata a jobb oldali szekrényen -> I. = K pergamen.
+     * 1. Fal (Hajólámpa eloltása) -> 3. Fal csillagtérképén izzik -> II. = É jelzés.
+     * 4. Fal (Kincsesláda): Palackállványon lévő zöld üveg kinyitása -> IV. = D üzenet.
+     * 4. Fal (Kincsesláda): Iránytűs zár beállítása (K – É – Ny – D) -> Kapitány főkulcsa.
+     * 1. Fal (Kabinajtó): Kapitány főkulcsa -> Ajtó kinyílik -> Kattints a kijáratra -> Győzelem!
+     * Extra titok: 1. Falon lógó kapitány-kalap mögött/alatt egy Arany dublon rejtőzik!
+     *************************************************************************/
+
+    const GAME_DURATION = 300; // 5 perc
+    const DIRECTIONS = ['É', 'K', 'D', 'Ny'];
+    const DIR_META = {
+      É: { label: 'Észak', angle: 0, arrow: '↑', color: '#38bdf8' },
+      K: { label: 'Kelet', angle: 90, arrow: '→', color: '#f59e0b' },
+      D: { label: 'Dél', angle: 180, arrow: '↓', color: '#34d399' },
+      Ny: { label: 'Nyugat', angle: 270, arrow: '←', color: '#c084fc' }
+    };
+    const CHEST_CODE = ['K', 'É', 'Ny', 'D']; // I. = K, II. = É, III. = Ny, IV. = D
+
+    const WALL_NAMES = [
+      '1. fal – Kabinajtó',
+      '2. fal – Tatablak',
+      '3. fal – Térképfal',
+      '4. fal – Kincsesláda'
+    ];
+
+    let state = {};
+    let timerInterval = null;
+    let messageTimeout = null;
+    let dialIndices = [0, 0, 0, 0]; // Mind a 4 iránytű-tárcsa 'É'-n indul
+    let soundEnabled = true;
+    let synthReady = false;
+    let synth = null;
+    let touchStartX = null;
+    let touchStartY = null;
+
+    // Alapértelmezett játékállapot
+    function createInitialState() {
+      return {
+        phase: 'start', // 'start' | 'playing' | 'paused' | 'won' | 'lost'
+        currentWall: 0,
+        lastDir: '',
+        timeLeft: GAME_DURATION,
+        hintsUsed: 0,
+
+        // Világítás
+        lanternOff: false,
+
+        // 1. fal
+        clothMoved: false,
+        knifeTaken: false,
+        hatShaken: false,
+        doubloonFound: false,
+        exitDoorOpen: false,
+
+        // 2. fal
+        leftDrawerOpen: false,
+        smallKeyTaken: false,
+        cabinetUnlocked: false,
+        clue1Taken: false,
+        clue3Taken: false,
+
+        // 3. fal
+        sackCut: false,
+        spyglassTaken: false,
+        clue2Taken: false,
+
+        // 4. fal
+        bottleOpened: false,
+        clue4Taken: false,
+        chestUnlocked: false,
+        captainKeyTaken: false,
+
+        // Eszköztár
+        inventory: [],
+        selectedItem: null,
+        pulseFirstItem: true
+      };
+    }
+
+    // Tárgy definíciók
+    const ITEMS = {
+      knife: {
+        name: 'Matrózkés',
+        short: 'Kés',
+        isNote: false,
+        desc: 'Éles, rövid tengerészkés. Vastag kötelek és bekötözött zsákok elvágásához tökéletes.',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <g transform="rotate(-40 32 32)">
+              <path d="M27 32 L27 12 Q27 4 32 4 Q37 12 37 32 Z" fill="#e2e8f0" stroke="#334155" stroke-width="2.2"/>
+              <line x1="32" y1="9" x2="32" y2="28" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="21" y="31" width="22" height="6" rx="2" fill="#eab308" stroke="#854d0e" stroke-width="1.8"/>
+              <rect x="26" y="37" width="12" height="21" rx="4" fill="#7c2d12" stroke="#431407" stroke-width="2"/>
+              <circle cx="32" cy="43" r="1.8" fill="#fde047"/>
+              <circle cx="32" cy="51" r="1.8" fill="#fde047"/>
+            </g>
+          </svg>
+        `
+      },
+      spyglass: {
+        name: 'Sárgaréz távcső',
+        short: 'Távcső',
+        isNote: false,
+        desc: 'Kihúzható kapitányi távcső. Érdemes kinézni vele a tatablakon (2. fal) a távoli tenger felé!',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <g transform="rotate(-32 32 32)">
+              <rect x="6" y="25" width="18" height="14" rx="2" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+              <rect x="22" y="23" width="18" height="18" rx="2" fill="#d97706" stroke="#451a03" stroke-width="2"/>
+              <rect x="38" y="20" width="20" height="24" rx="3" fill="#eab308" stroke="#713f12" stroke-width="2"/>
+              <ellipse cx="56" cy="32" rx="3.5" ry="10" fill="#7dd3fc" stroke="#0c4a6e" stroke-width="1.5"/>
+              <rect x="38" y="20" width="4" height="24" fill="#fef08a" opacity="0.5"/>
+            </g>
+          </svg>
+        `
+      },
+      small_key: {
+        name: 'Rézkulcs',
+        short: 'Rézkulcs',
+        isNote: false,
+        desc: 'Kisméretű, rozsdás rézkulcs az asztalfiókból. A kapitány szekrényét nyithatja a 2. falon.',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <g transform="rotate(-36 32 32)">
+              <circle cx="19" cy="32" r="10.5" fill="#d97706" stroke="#451a03" stroke-width="2.5"/>
+              <circle cx="19" cy="32" r="4" fill="#1c1917"/>
+              <rect x="29" y="29" width="25" height="6" rx="2" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+              <rect x="43" y="35" width="4" height="8" rx="1" fill="#b45309" stroke="#451a03" stroke-width="1.8"/>
+              <rect x="49" y="35" width="4" height="6" rx="1" fill="#b45309" stroke="#451a03" stroke-width="1.8"/>
+            </g>
+          </svg>
+        `
+      },
+      clue_1: {
+        name: 'I. térképcetli (K)',
+        short: 'I. = K →',
+        isNote: true,
+        roman: 'I.',
+        dir: 'K',
+        desc: 'A zárt asztali szekrényből került elő. Az iránytűs ládazár első helye: I. = Kelet (K →).',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <rect x="9" y="8" width="46" height="48" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="3"/>
+            <text x="32" y="25" text-anchor="middle" font-size="14" font-weight="800" fill="#78350f" font-family="Cinzel, serif">I.</text>
+            <text x="32" y="48" text-anchor="middle" font-size="22" font-weight="800" fill="#b45309" font-family="Cinzel, serif">K →</text>
+          </svg>
+        `
+      },
+      clue_2: {
+        name: 'II. csillag-nyom (É)',
+        short: 'II. = É ↑',
+        isNote: true,
+        roman: 'II.',
+        dir: 'É',
+        desc: 'Holdfényben ragyogott fel a 3. fal csillagtérképén! A második irány: II. = Észak (É ↑).',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <rect x="9" y="8" width="46" height="48" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/>
+            <text x="32" y="25" text-anchor="middle" font-size="14" font-weight="800" fill="#bae6fd" font-family="Cinzel, serif">II.</text>
+            <text x="32" y="48" text-anchor="middle" font-size="22" font-weight="800" fill="#38bdf8" font-family="Cinzel, serif">É ↑</text>
+          </svg>
+        `
+      },
+      clue_3: {
+        name: 'III. torony-jel (Ny)',
+        short: 'III. = Ny ←',
+        isNote: true,
+        roman: 'III.',
+        dir: 'Ny',
+        desc: 'A tatablakon át, távcsővel olvastad le a szigetről! A harmadik irány: III. = Nyugat (Ny ←).',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <rect x="9" y="8" width="46" height="48" rx="5" fill="#1e1b4b" stroke="#c084fc" stroke-width="3"/>
+            <text x="32" y="25" text-anchor="middle" font-size="14" font-weight="800" fill="#e9d5ff" font-family="Cinzel, serif">III.</text>
+            <text x="32" y="48" text-anchor="middle" font-size="18" font-weight="800" fill="#c084fc" font-family="Cinzel, serif">Ny ←</text>
+          </svg>
+        `
+      },
+      clue_4: {
+        name: 'IV. palackposta (D)',
+        short: 'IV. = D ↓',
+        isNote: true,
+        roman: 'IV.',
+        dir: 'D',
+        desc: 'A zöld üvegpalackból húztad ki a 4. falon! A negyedik irány: IV. = Dél (D ↓).',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <rect x="9" y="8" width="46" height="48" rx="5" fill="#ecfdf5" stroke="#059669" stroke-width="3"/>
+            <text x="32" y="25" text-anchor="middle" font-size="14" font-weight="800" fill="#065f46" font-family="Cinzel, serif">IV.</text>
+            <text x="32" y="48" text-anchor="middle" font-size="22" font-weight="800" fill="#059669" font-family="Cinzel, serif">D ↓</text>
+          </svg>
+        `
+      },
+      captain_key: {
+        name: 'Kapitány főkulcsa',
+        short: 'Főkulcs',
+        isNote: false,
+        desc: 'Díszes, nehéz arany hajóskulcs a kincsesládából! Ezzel nyílik a kabinajtó az 1. falon.',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <g transform="rotate(-35 32 32)">
+              <circle cx="19" cy="32" r="12" fill="#facc15" stroke="#854d0e" stroke-width="3"/>
+              <path d="M19 25 L19 39 M12 32 L26 32" stroke="#854d0e" stroke-width="2.5"/>
+              <rect x="30" y="28.5" width="26" height="7" rx="2.5" fill="#fbbf24" stroke="#854d0e" stroke-width="2"/>
+              <rect x="44" y="35.5" width="4.5" height="9" rx="1" fill="#fbbf24" stroke="#854d0e" stroke-width="1.8"/>
+              <rect x="51" y="35.5" width="4.5" height="7" rx="1" fill="#fbbf24" stroke="#854d0e" stroke-width="1.8"/>
+            </g>
+          </svg>
+        `
+      },
+      doubloon: {
+        name: 'Arany dublon',
+        short: 'Dublon ★',
+        isNote: true,
+        desc: 'Rejtett kalózkincs! A kapitány kalapja alól gurult ki. Igazi sas-szem!',
+        icon: `
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <circle cx="32" cy="32" r="22" fill="#facc15" stroke="#a16207" stroke-width="3.5"/>
+            <circle cx="32" cy="32" r="16" fill="none" stroke="#fef3c7" stroke-width="2" stroke-dasharray="4 3"/>
+            <path d="M32 19 L32 41 M24 27 L40 27 M22 36 Q32 46 42 36" fill="none" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        `
+      }
+    };
+
+    /*************************************************************************
+     * HANGMOTOR (Tone.js)
+     *************************************************************************/
+    async function ensureAudio() {
+      if (!soundEnabled) return;
+      try {
+        if (!synthReady && typeof Tone !== 'undefined') {
+          await Tone.start();
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.14, sustain: 0.05, release: 0.2 }
+          }).toDestination();
+          synth.volume.value = -10;
+          synthReady = true;
+        }
+      } catch (err) {
+        // Böngésző autoplay tiltás esetén halkan továbbmegy
+      }
+    }
+
+    function playSfx(type) {
+      if (!soundEnabled) return;
+      ensureAudio().then(() => {
+        if (!synth) return;
+        try {
+          const now = Tone.now();
+          switch (type) {
+            case 'turn':
+              synth.triggerAttackRelease('C3', '0.07', now);
+              break;
+            case 'click':
+              synth.triggerAttackRelease('F4', '0.05', now);
+              break;
+            case 'lantern':
+              synth.triggerAttackRelease('G3', '0.08', now);
+              synth.triggerAttackRelease('D4', '0.08', now + 0.05);
+              break;
+            case 'knife':
+              synth.triggerAttackRelease('E5', '0.06', now);
+              synth.triggerAttackRelease('A4', '0.08', now + 0.05);
+              break;
+            case 'cork':
+              synth.triggerAttackRelease('D4', '0.05', now);
+              synth.triggerAttackRelease('A5', '0.07', now + 0.04);
+              break;
+            case 'ratchet':
+              synth.triggerAttackRelease('E4', '0.04', now);
+              break;
+            case 'pickup':
+              synth.triggerAttackRelease('G4', '0.09', now);
+              synth.triggerAttackRelease('B4', '0.1', now + 0.07);
+              synth.triggerAttackRelease('D5', '0.16', now + 0.14);
+              break;
+            case 'spyglass':
+              synth.triggerAttackRelease('E5', '0.12', now);
+              synth.triggerAttackRelease('G5', '0.18', now + 0.09);
+              synth.triggerAttackRelease('B5', '0.24', now + 0.18);
+              break;
+            case 'locked':
+              synth.triggerAttackRelease('G2', '0.09', now);
+              synth.triggerAttackRelease('F2', '0.12', now + 0.07);
+              break;
+            case 'unlock':
+              synth.triggerAttackRelease('D4', '0.1', now);
+              synth.triggerAttackRelease('F#4', '0.12', now + 0.08);
+              synth.triggerAttackRelease('A4', '0.2', now + 0.16);
+              break;
+            case 'error':
+              synth.triggerAttackRelease('C3', '0.15', now);
+              synth.triggerAttackRelease('A#2', '0.2', now + 0.12);
+              break;
+            case 'escape':
+              synth.triggerAttackRelease(['G3', 'B3', 'D4'], '0.25', now);
+              synth.triggerAttackRelease(['C4', 'E4', 'G4'], '0.25', now + 0.18);
+              synth.triggerAttackRelease(['D4', 'F#4', 'A4'], '0.28', now + 0.36);
+              synth.triggerAttackRelease(['G4', 'B4', 'D5'], '0.65', now + 0.56);
+              break;
+            case 'tick':
+              synth.triggerAttackRelease('C6', '0.025', now);
+              break;
+          }
+        } catch (err) {
+          // Hanghiba figyelmen kívül hagyása
+        }
+      });
+    }
+
+    /*************************************************************************
+     * DOM ELEMEK
+     *************************************************************************/
+    const wallStage = document.getElementById('wallStage');
+    const glowStage = document.getElementById('glowStage');
+    const darkOverlay = document.getElementById('darkOverlay');
+    const timerText = document.getElementById('timerText');
+    const timerBox = document.getElementById('timerBox');
+    const wallLabel = document.getElementById('wallLabel');
+    const wallLabelMobile = document.getElementById('wallLabelMobile');
+    const wallDots = document.getElementById('wallDots');
+    const wallDotsMobile = document.getElementById('wallDotsMobile');
+    const lightStatusBadge = document.getElementById('lightStatusBadge');
+    const inventoryBar = document.getElementById('inventoryBar');
+    const selectedBadge = document.getElementById('selectedBadge');
+    const inspectBtn = document.getElementById('inspectBtn');
+    const messageBar = document.getElementById('messageBar');
+    const messageText = document.getElementById('messageText');
+    const messageIcon = document.getElementById('messageIcon');
+    const startOverlay = document.getElementById('startOverlay');
+    const pauseOverlay = document.getElementById('pauseOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const chestModal = document.getElementById('chestModal');
+    const chestCard = document.getElementById('chestCard');
+    const dialGrid = document.getElementById('dialGrid');
+    const chestClueStrip = document.getElementById('chestClueStrip');
+    const spyglassModal = document.getElementById('spyglassModal');
+    const inspectModal = document.getElementById('inspectModal');
+    const roomViewport = document.getElementById('roomViewport');
+
+    /*************************************************************************
+     * ÜZENETEK & IDŐMÉRŐ
+     *************************************************************************/
+    function showMessage(text, tone = 'info', duration = 4300) {
+      messageText.textContent = text;
+      const icons = {
+        info: `<svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>`,
+        success: `<svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-1.2 14.2L6.6 12l1.4-1.4 2.8 2.8 5.8-5.8L18 9l-7.2 7.2z"/></svg>`,
+        warn: `<svg class="w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>`
+      };
+      messageIcon.innerHTML = icons[tone] || icons.info;
+
+      messageBar.classList.remove('opacity-0', 'translate-y-2');
+      messageBar.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(messageTimeout);
+      if (duration > 0) {
+        messageTimeout = setTimeout(hideMessage, duration);
+      }
+    }
+
+    function hideMessage() {
+      messageBar.classList.remove('opacity-100', 'translate-y-0');
+      messageBar.classList.add('opacity-0', 'translate-y-2');
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateTimerUI() {
+      timerText.textContent = formatTime(state.timeLeft);
+      if (state.timeLeft <= 30) {
+        timerText.className = 'font-display text-lg sm:text-xl font-bold tracking-wider text-rose-400 tabular-nums';
+        timerBox.classList.add('border-rose-500/70', 'timer-urgent');
+      } else if (state.timeLeft <= 60) {
+        timerText.className = 'font-display text-lg sm:text-xl font-bold tracking-wider text-orange-300 tabular-nums';
+        timerBox.classList.remove('border-rose-500/70', 'timer-urgent');
+      } else {
+        timerText.className = 'font-display text-lg sm:text-xl font-bold tracking-wider text-amber-300 tabular-nums';
+        timerBox.classList.remove('border-rose-500/70', 'timer-urgent');
+      }
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (state.phase !== 'playing') return;
+        state.timeLeft = Math.max(0, state.timeLeft - 1);
+        updateTimerUI();
+        if (state.timeLeft <= 12 && state.timeLeft > 0) {
+          playSfx('tick');
+        }
+        if (state.timeLeft === 0) {
+          endGame(false);
+        }
+      }, 1000);
+    }
+
+    /*************************************************************************
+     * ESZKÖZTÁR
+     *************************************************************************/
+    function addItem(itemId) {
+      if (state.inventory.includes(itemId)) return;
+      state.inventory.push(itemId);
+      renderInventory(itemId);
+      playSfx('pickup');
+    }
+
+    function removeItem(itemId) {
+      state.inventory = state.inventory.filter(id => id !== itemId);
+      if (state.selectedItem === itemId) {
+        state.selectedItem = null;
+      }
+      renderInventory();
+    }
+
+    function toggleSelectItem(itemId) {
+      if (state.phase !== 'playing') return;
+      playSfx('click');
+      state.pulseFirstItem = false;
+
+      if (state.selectedItem === itemId) {
+        if (ITEMS[itemId]?.isNote) {
+          openInspectModal(itemId);
+          return;
+        }
+        state.selectedItem = null;
+      } else {
+        state.selectedItem = itemId;
+        if (ITEMS[itemId]?.isNote) {
+          openInspectModal(itemId);
+        } else {
+          showMessage(`Kiválasztva: ${ITEMS[itemId].name}. Kattints a megfelelő tárgyra a használathoz!`, 'info', 2800);
+        }
+      }
+      renderInventory();
+    }
+
+    function renderInventory(newlyAddedId = null) {
+      const slotCount = 8;
+      inventoryBar.innerHTML = '';
+
+      for (let i = 0; i < slotCount; i++) {
+        const itemId = state.inventory[i];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+
+        if (itemId && ITEMS[itemId]) {
+          const item = ITEMS[itemId];
+          const isSelected = state.selectedItem === itemId;
+          const shouldPulse = state.pulseFirstItem && itemId === 'knife' && !isSelected;
+
+          btn.className = [
+            'inv-slot relative shrink-0 w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-xl p-1.5 flex flex-col items-center justify-center transition-all border-2',
+            isSelected
+              ? 'bg-amber-500/25 border-amber-400 shadow-lg shadow-amber-500/25 scale-[1.03]'
+              : 'bg-stone-900/90 hover:bg-stone-800 border-amber-200/25',
+            newlyAddedId === itemId ? 'pop-in' : '',
+            shouldPulse ? 'slot-pulse border-amber-400/75' : ''
+          ].join(' ');
+
+          btn.title = item.name;
+          btn.innerHTML = `
+            <div class="inv-slot-icon w-10 h-10 sm:w-11 sm:h-11 pointer-events-none">${item.icon}</div>
+            <span class="inv-slot-label text-[9px] sm:text-[10px] font-semibold text-amber-50 truncate w-full text-center leading-tight mt-0.5">${item.short}</span>
+          `;
+          btn.addEventListener('click', () => toggleSelectItem(itemId));
+        } else {
+          btn.disabled = true;
+          btn.className = 'inv-slot-empty shrink-0 w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-xl bg-stone-950/45 border border-dashed border-amber-200/15 flex items-center justify-center cursor-default';
+          btn.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-900/50"></span>`;
+        }
+
+        inventoryBar.appendChild(btn);
+      }
+
+      if (state.selectedItem && ITEMS[state.selectedItem]) {
+        selectedBadge.textContent = `Kézben: ${ITEMS[state.selectedItem].name}`;
+        selectedBadge.classList.remove('hidden');
+        inspectBtn.classList.remove('hidden');
+      } else {
+        selectedBadge.classList.add('hidden');
+        inspectBtn.classList.add('hidden');
+      }
+    }
+
+    function openInspectModal(itemId) {
+      const item = ITEMS[itemId];
+      if (!item) return;
+      document.getElementById('inspectVisual').innerHTML = `<div class="w-24 h-24">${item.icon}</div>`;
+      document.getElementById('inspectTitle').textContent = item.name;
+      document.getElementById('inspectDesc').textContent = item.desc;
+      inspectModal.classList.remove('hidden');
+    }
+
+    /*************************************************************************
+     * VILÁGÍTÁS ÉS FALVÁLTÁS
+     *************************************************************************/
+    function updateLightingUI() {
+      if (state.lanternOff) {
+        darkOverlay.classList.remove('opacity-0');
+        darkOverlay.classList.add('opacity-100');
+        glowStage.classList.remove('opacity-0');
+        glowStage.classList.add('opacity-100');
+        lightStatusBadge.className = 'hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-xl bg-sky-500/20 text-sky-200 border border-sky-400/35';
+        lightStatusBadge.innerHTML = `
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          Holdfény
+        `;
+      } else {
+        darkOverlay.classList.remove('opacity-100');
+        darkOverlay.classList.add('opacity-0');
+        glowStage.classList.remove('opacity-100');
+        glowStage.classList.add('opacity-0');
+        lightStatusBadge.className = 'hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/30';
+        lightStatusBadge.innerHTML = `
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C9 6.5 7 9.8 7 13a5 5 0 0010 0c0-3.2-2-6.5-5-11z"/></svg>
+          Lámpafény
+        `;
+      }
+    }
+
+    function turnWall(delta) {
+      if (state.phase !== 'playing') return;
+      state.lastDir = delta > 0 ? 'right' : 'left';
+      state.currentWall = (state.currentWall + delta + 4) % 4;
+      playSfx('turn');
+      renderCurrentWall();
+    }
+
+    function renderWallIndicators() {
+      const label = WALL_NAMES[state.currentWall];
+      wallLabel.textContent = label;
+      wallLabelMobile.textContent = label;
+
+      const dotsHtml = [0, 1, 2, 3].map(idx => {
+        const active = idx === state.currentWall;
+        return `<span class="inline-block rounded-full transition-all ${active ? 'w-4 h-2 bg-amber-400' : 'w-2 h-2 bg-stone-500'}"></span>`;
+      }).join('');
+      wallDots.innerHTML = dotsHtml;
+      wallDotsMobile.innerHTML = dotsHtml;
+    }
+
+    /*************************************************************************
+     * KÖZÖS HAJÓKABIN HÁTTÉR (teljes képernyőre varratmentesen kiterjesztve)
+     *************************************************************************/
+    function getCabinBaseSvg(plankTone = '#7d5438') {
+      return `
+        <defs>
+          <linearGradient id="ceilingWood" gradientUnits="userSpaceOnUse" x1="0" y1="-220" x2="0" y2="56">
+            <stop offset="0%" stop-color="#2c1a10"/>
+            <stop offset="100%" stop-color="#4e301e"/>
+          </linearGradient>
+          <linearGradient id="wallWood" gradientUnits="userSpaceOnUse" x1="0" y1="56" x2="0" y2="446">
+            <stop offset="0%" stop-color="${plankTone}"/>
+            <stop offset="100%" stop-color="#4c311f"/>
+          </linearGradient>
+          <linearGradient id="deckGrad" gradientUnits="userSpaceOnUse" x1="0" y1="466" x2="0" y2="690">
+            <stop offset="0%" stop-color="#5c3b23"/>
+            <stop offset="100%" stop-color="#2d1b0f"/>
+          </linearGradient>
+          <linearGradient id="brassGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="50%" stop-color="#d97706"/>
+            <stop offset="100%" stop-color="#78350f"/>
+          </linearGradient>
+          <linearGradient id="harborLight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="55%" stop-color="#bae6fd"/>
+            <stop offset="100%" stop-color="#fef08a"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Mennyezet gerendákkal (teljes háttér) -->
+        <rect x="-1500" y="-900" width="3960" height="956" fill="url(#ceilingWood)"/>
+        <g fill="#382215" opacity="0.72">
+          <rect x="-1500" y="-260" width="3960" height="24"/>
+          <rect x="-1500" y="-120" width="3960" height="24"/>
+          <rect x="-1500" y="34" width="3960" height="22"/>
+        </g>
+
+        <!-- Kabinfal faburkolat (kiterjesztve minden oldalra) -->
+        <rect x="-1500" y="56" width="3960" height="392" fill="url(#wallWood)"/>
+        <!-- Vízszintes hajódeszka rések -->
+        <g stroke="#29170c" stroke-width="2" opacity="0.34">
+          <line x1="-1500" y1="104" x2="2460" y2="104"/>
+          <line x1="-1500" y1="154" x2="2460" y2="154"/>
+          <line x1="-1500" y1="204" x2="2460" y2="204"/>
+          <line x1="-1500" y1="254" x2="2460" y2="254"/>
+          <line x1="-1500" y1="304" x2="2460" y2="304"/>
+          <line x1="-1500" y1="354" x2="2460" y2="354"/>
+          <line x1="-1500" y1="404" x2="2460" y2="404"/>
+        </g>
+        <!-- Dekoratív tölgy oszlopok -->
+        <rect x="-24" y="56" width="32" height="392" fill="#3a2315" opacity="0.55"/>
+        <rect x="952" y="56" width="32" height="392" fill="#3a2315" opacity="0.55"/>
+
+        <!-- Lábazati szegély -->
+        <rect x="-1500" y="444" width="3960" height="24" fill="#2c190e"/>
+        <rect x="-1500" y="442" width="3960" height="4" fill="#8b5e3c"/>
+
+        <!-- Hajófedélzet padló -->
+        <rect x="-1500" y="468" width="3960" height="1000" fill="url(#deckGrad)"/>
+        <g stroke="#1b0f08" stroke-width="2.2" opacity="0.42">
+          <line x1="-1500" y1="500" x2="2460" y2="500"/>
+          <line x1="-1500" y1="540" x2="2460" y2="540"/>
+          <line x1="-1500" y1="586" x2="2460" y2="586"/>
+          <line x1="-1500" y1="640" x2="2460" y2="640"/>
+          <line x1="-1500" y1="704" x2="2460" y2="704"/>
+          <line x1="-880" y1="468" x2="-1420" y2="900"/>
+          <line x1="-600" y1="468" x2="-1040" y2="900"/>
+          <line x1="-320" y1="468" x2="-660" y2="900"/>
+          <line x1="-40" y1="468" x2="-280" y2="900"/>
+          <line x1="220" y1="468" x2="80" y2="900"/>
+          <line x1="480" y1="468" x2="480" y2="900"/>
+          <line x1="740" y1="468" x2="880" y2="900"/>
+          <line x1="1000" y1="468" x2="1240" y2="900"/>
+          <line x1="1280" y1="468" x2="1620" y2="900"/>
+          <line x1="1560" y1="468" x2="2000" y2="900"/>
+          <line x1="1840" y1="468" x2="2380" y2="900"/>
+        </g>
+        <!-- Finom felső meleg sáv (lámpafény érzet) -->
+        ${!state.lanternOff ? `
+          <rect x="-1500" y="56" width="3960" height="390" fill="#fbbf24" opacity="0.06"/>
+        ` : ''}
+      `;
+    }
+
+    /*************************************************************************
+     * 1. FAL – KABINAJTÓ, HORDÓ + KÉS, HAJÓLÁMPA, KALAP (TITKOS DUBLON)
+     *************************************************************************/
+    function renderWall1() {
+      const doorSvg = state.exitDoorOpen
+        ? `
+          <g id="hit-exit-door" class="interactive">
+            <rect x="358" y="96" width="244" height="372" rx="12" fill="url(#harborLight)" stroke="#2c190e" stroke-width="10"/>
+            <!-- Napsütés, tenger, távoli vitorla -->
+            <circle cx="482" cy="198" r="40" fill="#fffbeb" opacity="0.9"/>
+            <rect x="364" y="294" width="232" height="168" fill="#0284c7" opacity="0.72"/>
+            <path d="M364 318 Q422 308 480 318 T596 318" fill="none" stroke="#e0f2fe" stroke-width="3" opacity="0.7"/>
+            <polygon points="520,294 520,224 556,280" fill="#fff"/>
+            <!-- Félrehajtott nehéz ajtó -->
+            <polygon points="364,104 426,128 426,482 364,464" fill="#4e2e1a" stroke="#221209" stroke-width="3"/>
+            <rect x="422" y="218" width="116" height="34" rx="17" fill="#1c1917" opacity="0.86" stroke="#facc15" stroke-width="2"/>
+            <text x="480" y="240" text-anchor="middle" fill="#fde047" font-size="13" font-weight="800" font-family="Cinzel, serif">SZABAD! ↗</text>
+          </g>
+        `
+        : `
+          <g id="hit-exit-door" class="interactive">
+            <rect x="350" y="90" width="260" height="378" rx="14" fill="#2c190e"/>
+            <rect x="366" y="106" width="228" height="362" rx="8" fill="#5b3520" stroke="#2b170c" stroke-width="3"/>
+            <!-- Függőleges ajtódeszkák -->
+            <g stroke="#2c190e" stroke-width="2.5">
+              <line x1="423" y1="106" x2="423" y2="468"/>
+              <line x1="480" y1="106" x2="480" y2="468"/>
+              <line x1="537" y1="106" x2="537" y2="468"/>
+            </g>
+            <!-- Vas/réz keresztpántok -->
+            <rect x="366" y="170" width="228" height="22" fill="#27272a" stroke="#09090b" stroke-width="2"/>
+            <rect x="366" y="382" width="228" height="22" fill="#27272a" stroke="#09090b" stroke-width="2"/>
+            <g fill="#a16207">
+              <circle cx="386" cy="181" r="4"/><circle cx="445" cy="181" r="4"/><circle cx="515" cy="181" r="4"/><circle cx="574" cy="181" r="4"/>
+              <circle cx="386" cy="393" r="4"/><circle cx="445" cy="393" r="4"/><circle cx="515" cy="393" r="4"/><circle cx="574" cy="393" r="4"/>
+            </g>
+            <!-- Kerek kabinablak az ajtón -->
+            <circle cx="480" cy="240" r="32" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2.5"/>
+            <circle cx="480" cy="240" r="22" fill="${state.lanternOff ? '#0f172a' : '#0369a1'}"/>
+            <path d="M466 232 Q478 224 490 230" fill="none" stroke="#bae6fd" stroke-width="2.5" opacity="0.6"/>
+            <!-- Réz kilincs és díszes kulcslyuk -->
+            <rect x="538" y="280" width="28" height="62" rx="8" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            <circle cx="552" cy="299" r="9" fill="#facc15" stroke="#713f12" stroke-width="2"/>
+            <circle cx="552" cy="322" r="4" fill="#1c1917"/>
+            <polygon points="550,324 554,324 555,333 549,333" fill="#1c1917"/>
+          </g>
+        `;
+
+      const knifeSvg = (state.clothMoved && !state.knifeTaken)
+        ? `
+          <g id="hit-knife" class="interactive">
+            <rect x="135" y="302" width="115" height="44" fill="transparent"/>
+            <g transform="translate(152, 326) rotate(-8)">
+              <path d="M36 -6 L74 -4 Q84 0 74 4 L36 6 Z" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>
+              <rect x="30" y="-10" width="8" height="20" rx="2" fill="#eab308" stroke="#78350f" stroke-width="1.8"/>
+              <rect x="0" y="-7" width="32" height="14" rx="5" fill="#7c2d12" stroke="#431407" stroke-width="2"/>
+            </g>
+          </g>
+        ` : '';
+
+      const clothTransform = state.clothMoved ? 'translate(84, 18) rotate(12, 195, 344)' : '';
+      const doubloonVisible = state.hatShaken && !state.doubloonFound;
+
+      return `
+        <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" class="w-full h-full block">
+          ${getCabinBaseSvg('#7f5539')}
+
+          <!-- Kapitány kalapja bal oldali fogason (titkos arany dublon!) -->
+          <g id="hit-hat" class="interactive">
+            <rect x="200" y="196" width="90" height="18" rx="4" fill="#3a2315" stroke="#1c0f08" stroke-width="2"/>
+            <circle cx="245" cy="205" r="5" fill="#eab308"/>
+            <!-- Trikorn kalap -->
+            <path d="M188 192 Q245 112 302 192 Q272 204 245 196 Q218 204 188 192 Z" fill="#1e293b" stroke="#0f172a" stroke-width="3"/>
+            <path d="M210 184 Q245 152 280 184" fill="none" stroke="#eab308" stroke-width="3.5"/>
+            <circle cx="245" cy="170" r="6" fill="#dc2626" stroke="#facc15" stroke-width="2"/>
+          </g>
+
+          <!-- Rejtett arany dublon a padlón -->
+          ${doubloonVisible ? `
+            <g id="hit-doubloon" class="interactive">
+              <circle cx="288" cy="488" r="15" fill="#facc15" stroke="#92400e" stroke-width="3"/>
+              <circle cx="288" cy="488" r="10" fill="none" stroke="#fef3c7" stroke-width="1.5"/>
+              <text x="288" y="493" text-anchor="middle" font-size="13" font-weight="800" fill="#78350f">★</text>
+            </g>
+          ` : ''}
+
+          <!-- Függő hajólámpa (eloltható / meggyújtható -> Holdfény mód!) -->
+          <g id="hit-lantern" class="interactive">
+            <rect x="664" y="110" width="8" height="46" fill="#27272a"/>
+            <path d="M642 156 L694 156 L682 172 L654 172 Z" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            <!-- Lámpabura -->
+            <rect x="646" y="172" width="44" height="58" rx="10" fill="${state.lanternOff ? '#334155' : '#fef08a'}" stroke="#78350f" stroke-width="3"/>
+            <line x1="668" y1="172" x2="668" y2="230" stroke="#78350f" stroke-width="2"/>
+            ${!state.lanternOff ? `
+              <!-- Pislákoló láng -->
+              <path class="flame-flicker" d="M668 184 Q656 204 668 216 Q680 204 668 184 Z" fill="#f97316"/>
+              <circle cx="668" cy="206" r="5" fill="#fffbeb"/>
+            ` : ''}
+            <rect x="640" y="230" width="56" height="14" rx="4" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            <text x="668" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#fef3c7" font-family="Inter, sans-serif">${state.lanternOff ? 'GYÚJTSD BE' : 'OLTSD EL'}</text>
+          </g>
+
+          <!-- Mentőöv jobb oldalon -->
+          <g id="hit-buoy" class="interactive">
+            <circle cx="798" cy="296" r="46" fill="#f8fafc" stroke="#475569" stroke-width="2.5"/>
+            <circle cx="798" cy="296" r="24" fill="#6b442b" stroke="#3a2315" stroke-width="2.5"/>
+            <!-- Piros csíkok -->
+            <path d="M798 250 L798 272 M798 320 L798 342 M752 296 L774 296 M822 296 L844 296" stroke="#dc2626" stroke-width="16"/>
+            <circle cx="798" cy="296" r="46" fill="none" stroke="#d6d3d1" stroke-width="4" stroke-dasharray="14 8"/>
+          </g>
+
+          <!-- Kabinajtó -->
+          ${doorSvg}
+
+          <!-- Hordó bal oldalon -->
+          <g>
+            <ellipse cx="192" cy="494" rx="68" ry="15" fill="#000" opacity="0.32"/>
+            <path d="M138 338 Q120 412 140 486 L244 486 Q264 412 246 338 Z" fill="#6c4228" stroke="#2c190e" stroke-width="3"/>
+            <ellipse cx="192" cy="338" rx="54" ry="14" fill="#8b5a3c" stroke="#2c190e" stroke-width="3"/>
+            <!-- Vaspántok -->
+            <path d="M131 372 Q192 384 253 372" fill="none" stroke="#27272a" stroke-width="9"/>
+            <path d="M131 446 Q192 458 253 446" fill="none" stroke="#27272a" stroke-width="9"/>
+          </g>
+
+          <!-- Matrózkés a hordó tetején -->
+          ${knifeSvg}
+
+          <!-- Vörös kendő a hordón (elmozdítható) -->
+          <g id="hit-cloth" class="interactive" transform="${clothTransform}" style="transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);">
+            <path d="M142 328 Q194 316 242 330 Q248 358 222 368 Q182 356 146 364 Z" fill="#b91c1c" stroke="#450a0a" stroke-width="2.5"/>
+            <path d="M158 338 Q192 330 226 340" fill="none" stroke="#fca5a5" stroke-width="2" opacity="0.45"/>
+          </g>
+
+          <!-- Szőnyeg az ajtó előtt -->
+          <ellipse cx="480" cy="508" rx="142" ry="26" fill="#7f1d1d" stroke="#f59e0b" stroke-width="3" opacity="0.88"/>
+          <ellipse cx="480" cy="508" rx="116" ry="17" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="6 4"/>
+        </svg>
+      `;
+    }
+
+    function renderGlowWall1() {
+      return `
+        <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" class="w-full h-full block">
+          <g class="glow-aqua">
+            <text x="668" y="132" text-anchor="middle" font-size="16" font-weight="800" fill="#67e8f9" font-family="Cinzel, serif">Kövesd a</text>
+            <text x="668" y="152" text-anchor="middle" font-size="16" font-weight="800" fill="#67e8f9" font-family="Cinzel, serif">csillagokat! →</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    /*************************************************************************
+     * 2. FAL – TATABLAK (TÁVCSŐ), KAPITÁNYI ÍRÓASZTAL (FIÓK & ZÁRT SZEKRÉNY)
+     *************************************************************************/
+    function renderWall2() {
+      const leftDrawerSvg = state.leftDrawerOpen
+        ? `
+          <g>
+            <rect x="236" y="346" width="142" height="58" rx="3" fill="#21130b"/>
+            <rect x="230" y="388" width="154" height="28" rx="4" fill="#7c4f31" stroke="#2c190e" stroke-width="2.5"/>
+            <rect x="291" y="399" width="32" height="6" rx="3" fill="#eab308"/>
+            ${!state.smallKeyTaken ? `
+              <g id="hit-small-key" class="interactive">
+                <rect x="256" y="350" width="98" height="36" fill="transparent"/>
+                <g transform="translate(274, 370) rotate(-10)">
+                  <circle cx="12" cy="0" r="10" fill="#d97706" stroke="#451a03" stroke-width="2.5"/>
+                  <circle cx="12" cy="0" r="4" fill="#21130b"/>
+                  <rect x="21" y="-3" width="34" height="6" rx="2" fill="#b45309" stroke="#451a03" stroke-width="1.8"/>
+                  <rect x="42" y="3" width="4" height="8" fill="#b45309"/>
+                  <rect x="49" y="3" width="4" height="6" fill="#b45309"/>
+                </g>
+              </g>
+            ` : `
+              <text x="307" y="373" text-anchor="middle" font-size="11" fill="#a8a29e" font-family="Inter, sans-serif">(üres)</text>
+            `}
+          </g>
+        `
+        : `
+          <g id="hit-left-drawer" class="interactive">
+            <rect x="236" y="346" width="142" height="54" rx="4" fill="#7c4f31" stroke="#2c190e" stroke-width="2.5"/>
+            <rect x="291" y="369" width="32" height="8" rx="4" fill="url(#brassGrad)"/>
+          </g>
+        `;
+
+      const rightCabinetSvg = state.cabinetUnlocked
+        ? `
+          <g>
+            <rect x="582" y="346" width="142" height="148" rx="4" fill="#21130b" stroke="#2c190e" stroke-width="2.5"/>
+            <rect x="586" y="424" width="134" height="8" fill="#4c311f"/>
+            <polygon points="724,346 778,358 778,504 724,494" fill="#6b442b" stroke="#2c190e" stroke-width="2.5"/>
+            ${!state.clue1Taken ? `
+              <g id="hit-clue-1" class="interactive">
+                <rect x="610" y="366" width="84" height="50" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="3" transform="rotate(-5 652 391)"/>
+                <text x="652" y="387" text-anchor="middle" font-size="13" font-weight="800" fill="#78350f" font-family="Cinzel, serif">I.</text>
+                <text x="652" y="407" text-anchor="middle" font-size="15" font-weight="800" fill="#b45309" font-family="Cinzel, serif">K →</text>
+              </g>
+            ` : `
+              <text x="653" y="396" text-anchor="middle" font-size="11" fill="#a8a29e" font-family="Inter, sans-serif">(üres)</text>
+            `}
+          </g>
+        `
+        : `
+          <g id="hit-right-cabinet" class="interactive">
+            <rect x="582" y="346" width="142" height="148" rx="4" fill="#7c4f31" stroke="#2c190e" stroke-width="2.5"/>
+            <rect x="596" y="360" width="114" height="120" rx="3" fill="#6b442b" stroke="#3f2616" stroke-width="2"/>
+            <!-- Réz kulcslyuk -->
+            <circle cx="612" cy="420" r="9" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            <circle cx="612" cy="418" r="2.8" fill="#1c1917"/>
+            <polygon points="610,420 614,420 615,426 609,426" fill="#1c1917"/>
+          </g>
+        `;
+
+      return `
+        <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" class="w-full h-full block">
+          ${getCabinBaseSvg('#754d33')}
+
+          <!-- Nagy íves tatablak (távcsővel vizsgálható világítótorony!) -->
+          <g id="hit-window" class="interactive">
+            <path d="M322 264 L322 140 Q480 62 638 140 L638 264 Z" fill="#2c190e"/>
+            <path d="M336 254 L336 146 Q480 78 624 146 L624 254 Z" fill="${state.lanternOff ? '#081b33' : '#0f3b5c'}"/>
+            <!-- Hold és csillagok -->
+            <circle cx="556" cy="144" r="18" fill="#fef9c3"/>
+            <circle cx="563" cy="139" r="15" fill="${state.lanternOff ? '#081b33' : '#0f3b5c'}"/>
+            <g fill="#fef9c3" opacity="0.8">
+              <circle cx="384" cy="142" r="2"/>
+              <circle cx="438" cy="118" r="1.8"/>
+              <circle cx="508" cy="126" r="1.5"/>
+            </g>
+            <!-- Távoli világítótorony apró fénye -->
+            <polygon points="442,218 452,218 449,192 445,192" fill="#cbd5e1"/>
+            <circle cx="447" cy="190" r="5" fill="#fef08a"/>
+            <polygon points="447,190 400,174 400,202" fill="#fef08a" opacity="0.18"/>
+            <!-- Tenger -->
+            <rect x="336" y="216" width="288" height="38" fill="#0c4a6e"/>
+            <path d="M336 228 Q380 220 424 228 T512 228 T624 228" fill="none" stroke="#7dd3fc" stroke-width="2" opacity="0.5"/>
+            <!-- Ablakrács osztók -->
+            <g stroke="#2c190e" stroke-width="7">
+              <line x1="480" y1="100" x2="480" y2="256"/>
+              <line x1="406" y1="120" x2="406" y2="256"/>
+              <line x1="554" y1="120" x2="554" y2="256"/>
+              <line x1="336" y1="184" x2="624" y2="184"/>
+            </g>
+            <rect x="314" y="256" width="332" height="14" rx="4" fill="#462b1c"/>
+          </g>
+
+          <!-- Bal dísz: Vas horgony a falon -->
+          <g transform="translate(178, 185)" stroke="#334155" stroke-width="8" fill="none" stroke-linecap="round">
+            <circle cx="0" cy="-42" r="10"/>
+            <line x1="0" y1="-32" x2="0" y2="38"/>
+            <line x1="-22" y1="-16" x2="22" y2="-16"/>
+            <path d="M-36 16 Q0 58 36 16"/>
+          </g>
+
+          <!-- Jobb dísz: Réz barométer -->
+          <g transform="translate(776, 185)">
+            <circle r="44" fill="url(#brassGrad)" stroke="#451a03" stroke-width="3"/>
+            <circle r="35" fill="#fefce8"/>
+            <line x1="0" y1="0" x2="18" y2="-18" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>
+            <circle r="4" fill="#1e293b"/>
+            <text y="22" text-anchor="middle" font-size="9" font-weight="800" fill="#451a03">VIHAR</text>
+          </g>
+
+          <!-- Íróasztal -->
+          <g>
+            <ellipse cx="480" cy="506" rx="280" ry="22" fill="#000" opacity="0.3"/>
+            <rect x="220" y="330" width="176" height="176" fill="#5c3a22" stroke="#2c190e" stroke-width="3"/>
+            <rect x="564" y="330" width="176" height="176" fill="#5c3a22" stroke="#2c190e" stroke-width="3"/>
+            <rect x="396" y="330" width="168" height="136" fill="#000" opacity="0.22"/>
+            <!-- Asztallap -->
+            <rect x="200" y="310" width="560" height="24" rx="6" fill="#6d4329" stroke="#2c190e" stroke-width="3"/>
+            <rect x="208" y="314" width="544" height="5" rx="2" fill="#a1714b" opacity="0.5"/>
+          </g>
+
+          <!-- Bal fiók & Jobb szekrény -->
+          ${leftDrawerSvg}
+          ${rightCabinetSvg}
+
+          <!-- Bal alsó fiók (dekor) -->
+          <g>
+            <rect x="236" y="414" width="142" height="80" rx="4" fill="#6b442b" stroke="#2c190e" stroke-width="2.5"/>
+            <rect x="291" y="448" width="32" height="8" rx="4" fill="url(#brassGrad)"/>
+          </g>
+
+          <!-- Tintatartó és lúdtoll -->
+          <g id="hit-inkwell" class="interactive">
+            <rect x="256" y="286" width="26" height="24" rx="6" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+            <path d="M269 286 L288 238 Q304 244 294 264 L274 286 Z" fill="#fefce8" stroke="#a8a29e" stroke-width="1.5"/>
+          </g>
+
+          <!-- Kapitányi hajónapló középen -->
+          <g id="hit-logbook" class="interactive">
+            <polygon points="416,294 480,286 544,294 556,310 404,310" fill="#fef3c7" stroke="#78350f" stroke-width="2.5"/>
+            <line x1="480" y1="286" x2="480" y2="310" stroke="#92400e" stroke-width="2"/>
+            <line x1="428" y1="298" x2="466" y2="294" stroke="#78716c" stroke-width="1.8"/>
+            <line x1="494" y1="294" x2="532" y2="298" stroke="#78716c" stroke-width="1.8"/>
+          </g>
+
+          <!-- Gyertyatartó az asztal szélén -->
+          <g>
+            <ellipse cx="680" cy="308" rx="22" ry="6" fill="url(#brassGrad)"/>
+            <rect x="671" y="276" width="18" height="32" rx="3" fill="#fefce8" stroke="#d6d3d1" stroke-width="1.5"/>
+            ${!state.lanternOff ? `
+              <path class="flame-flicker" d="M680 252 Q672 268 680 276 Q688 268 680 252 Z" fill="#f97316"/>
+              <circle cx="680" cy="268" r="3" fill="#fffbeb"/>
+            ` : ''}
+          </g>
+        </svg>
+      `;
+    }
+
+    function renderGlowWall2() {
+      return `
+        <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" class="w-full h-full block">
+          <!-- Holdfénycsóva az ablakból -->
+          <polygon points="336,146 624,146 720,490 240,490" fill="#7dd3fc" opacity="0.12"/>
+          <g class="glow-aqua">
+            <text x="480" y="294" text-anchor="middle" font-size="14" font-weight="800" fill="#7dd3fc" font-family="Cinzel, serif">Nézz ki távcsővel!</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    /*************************************************************************
+     * 3. FAL – TÉRKÉPFAL, VÁSZONZSÁK (KÉS -> TÁVCSŐ), CSILLAGTÉRKÉP (HOLDFÉNY)
+     *************************************************************************/
+    function renderWall3() {
+      const sackSvg = state.sackCut
+        ? `
+          <!-- Felvágott vászonzsák -->
+          <g>
+            <rect x="218" y="182" width="10" height="22" rx="4" fill="#eab308"/>
+            <path d="M168 232 L182 356 Q224 374 266 356 L278 232 L248 248 L224 224 L198 250 Z" fill="#a88b61" stroke="#451a03" stroke-width="3"/>
+            <polygon points="198,250 224,224 248,248 224,282" fill="#2c190e"/>
+            ${!state.spyglassTaken ? `
+              <!-- Sárgaréz távcső a zsákban -->
+              <g id="hit-spyglass" class="interactive">
+                <rect x="176" y="220" width="96" height="80" fill="transparent"/>
+                <g transform="translate(226, 252) rotate(-32)">
+                  <rect x="-42" y="-7" width="26" height="14" rx="2" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+                  <rect x="-18" y="-9" width="28" height="18" rx="2" fill="#d97706" stroke="#451a03" stroke-width="2"/>
+                  <rect x="8" y="-12" width="32" height="24" rx="3" fill="#eab308" stroke="#713f12" stroke-width="2"/>
+                  <ellipse cx="38" cy="0" rx="4" ry="10" fill="#7dd3fc" stroke="#0c4a6e" stroke-width="1.8"/>
+                </g>
+              </g>
+            ` : `
+              <text x="223" y="316" text-anchor="middle" font-size="11" fill="#451a03" font-weight="700">(üres)</text>
+            `}
+          </g>
+        `
+        : `
+          <!-- Összekötözött vászonzsák (Késsel vágható!) -->
+          <g id="hit-sack" class="interactive">
+            <rect x="218" y="182" width="10" height="24" rx="4" fill="#eab308"/>
+            <path d="M223 202 L223 226" stroke="#d97706" stroke-width="6"/>
+            <path d="M188 226 Q223 212 258 226 L278 348 Q223 380 168 348 Z" fill="#c2a376" stroke="#5c3a22" stroke-width="3"/>
+            <!-- Vastag kötélcsomó -->
+            <rect x="190" y="220" width="66" height="14" rx="6" fill="#d97706" stroke="#78350f" stroke-width="2.5"/>
+            <path d="M196 294 L252 294 M192 312 L254 312" stroke="#854d0e" stroke-width="2" stroke-dasharray="4 3" opacity="0.5"/>
+          </g>
+        `;
+
+      return `
+        <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" class="w-full h-full block">
+          ${getCabinBaseSvg('#724c34')}
+
+          <!-- Fali vászonzsák bal oldalon -->
+          ${sackSvg}
+
+          <!-- Csillagtérkép középen (Holdfényben izzik rajta a II. = É ↑ !) -->
+          <g id="hit-star-map" class="interactive">
+            <rect x="356" y="102" width="284" height="196" rx="8" fill="#2c190e"/>
+            <rect x="370" y="116" width="256" height="168" rx="4" fill="#0f253c" stroke="#ca8a04" stroke-width="2"/>
+            <!-- Csillagkép vonalak halványan -->
+            <g stroke="#334155" stroke-width="1.5" fill="none">
+              <polyline points="396,154 440,144 486,162 536,142 588,166"/>
+              <polyline points="440,144 452,208 504,244 558,218"/>
+            </g>
+            <g fill="#64748b">
+              <circle cx="396" cy="154" r="3"/><circle cx="440" cy="144" r="3.5"/><circle cx="486" cy="162" r="2.5"/>
+              <circle cx="536" cy="142" r="3.5"/><circle cx="588" cy="166" r="2.5"/><circle cx="452" cy="208" r="2.5"/>
+              <circle cx="504" cy="244" r="3"/><circle cx="558" cy="218" r="2.5"/>
+            </g>
+            <text x="498" y="268" text-anchor="middle" font-size="11" font-weight="600" fill="#64748b" font-family="Cinzel, serif">Éjszakai csillagtérkép</text>
+          </g>
+
+          <!-- Alacsony tengerészeti könyvespolc a térkép alatt -->
+          <g>
+            <ellipse cx="498" cy="494" rx="168" ry="18" fill="#000" opacity="0.3"/>
+            <rect x="342" y="340" width="312" height="154" rx="6" fill="#4f2f1c" stroke="#2c190e" stroke-width="3"/>
+            <rect x="358" y="356" width="280" height="54" rx="3" fill="#2c190e"/>
+            <rect x="358" y="424" width="280" height="54" rx="3" fill="#2c190e"/>
+            <!-- Könyvek és tekercsek -->
+            <g stroke="#0f172a" stroke-width="1.5">
+              <rect x="368" y="366" width="20" height="44" rx="2" fill="#991b1b"/>
+              <rect x="390" y="372" width="18" height="38" rx="2" fill="#1e3a8a"/>
+              <rect x="410" y="362" width="22" height="48" rx="2" fill="#0f766e"/>
+              <rect x="434" y="370" width="18" height="40" rx="2" fill="#92400e"/>
+              <rect x="526" y="378" width="94" height="14" rx="6" fill="#fef3c7" stroke="#b45309"/>
+              <rect x="536" y="394" width="84" height="14" rx="6" fill="#fde68a" stroke="#b45309"/>
+            </g>
+            <g stroke="#0f172a" stroke-width="1.5">
+              <rect x="374" y="438" width="92" height="34" rx="4" fill="#6b442b" stroke="#2c190e"/>
+              <circle cx="420" cy="455" r="4" fill="#eab308"/>
+              <rect x="504" y="434" width="112" height="38" rx="4" fill="#1e293b"/>
+              <rect x="518" y="446" width="84" height="14" rx="2" fill="#334155"/>
+            </g>
+          </g>
+
+          <!-- Kis kerek asztal & antik földgömb jobb oldalon -->
+          <g id="hit-globe" class="interactive">
+            <ellipse cx="764" cy="494" rx="66" ry="14" fill="#000" opacity="0.28"/>
+            <rect x="748" y="364" width="32" height="122" fill="#4f2f1c" stroke="#2c190e" stroke-width="2.5"/>
+            <rect x="702" y="352" width="124" height="16" rx="5" fill="#6d4329" stroke="#2c190e" stroke-width="2.5"/>
+            <!-- Földgömb talp és tartó -->
+            <ellipse cx="764" cy="350" rx="28" ry="7" fill="url(#brassGrad)"/>
+            <path d="M764 350 L764 328" stroke="#92400e" stroke-width="7"/>
+            <path d="M736 276 A44 44 0 0 0 792 328" fill="none" stroke="url(#brassGrad)" stroke-width="6"/>
+            <!-- Gömb -->
+            <circle cx="764" cy="284" r="42" fill="#0284c7" stroke="#0c4a6e" stroke-width="3"/>
+            <path d="M742 268 Q758 258 776 268 Q786 286 766 298 Q748 292 742 268 Z" fill="#a3e635" opacity="0.82"/>
+            <path d="M776 300 Q792 304 786 318 Q770 316 776 300 Z" fill="#84cc16" opacity="0.82"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    function renderGlowWall3() {
+      return `
+        <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" class="w-full h-full block">
+          <g class="glow-aqua">
+            <text x="498" y="168" text-anchor="middle" font-size="22" font-weight="800" fill="#bae6fd" font-family="Cinzel, serif">II.</text>
+            <text x="498" y="226" text-anchor="middle" font-size="46" font-weight="800" fill="#38bdf8" font-family="Cinzel, serif">É ↑</text>
+          </g>
+          ${!state.clue2Taken ? `
+            <text x="498" y="324" text-anchor="middle" font-size="13" font-weight="700" fill="#7dd3fc" font-family="Inter, sans-serif" class="glow-aqua">Kattints a térképre a feljegyzéshez!</text>
+          ` : ''}
+        </svg>
+      `;
+    }
+
+    /*************************************************************************
+     * 4. FAL – KINCSESLÁDA (IRÁNYTŰS ZÁR), PALACKÁLLVÁNY (IV. = D), FESTMÉNY
+     *************************************************************************/
+    function renderWall4() {
+      const chestSvg = state.chestUnlocked
+        ? `
+          <!-- Nyitott kincsesláda arannyal és főkulccsal -->
+          <g>
+            <ellipse cx="478" cy="496" rx="164" ry="20" fill="#000" opacity="0.35"/>
+            <!-- Felnyitott fedél -->
+            <path d="M336 338 L352 266 Q478 228 604 266 L620 338 Z" fill="#4f2f1c" stroke="#2c190e" stroke-width="4"/>
+            <path d="M352 266 Q478 228 604 266" fill="none" stroke="#eab308" stroke-width="6"/>
+            <!-- Láda belseje arannyal -->
+            <rect x="336" y="338" width="284" height="148" rx="8" fill="#5c351e" stroke="#2c190e" stroke-width="4"/>
+            <rect x="352" y="318" width="252" height="54" rx="6" fill="#2c190e"/>
+            <g fill="#facc15">
+              <circle cx="390" cy="356" r="14"/><circle cx="422" cy="352" r="15"/><circle cx="458" cy="358" r="16"/>
+              <circle cx="496" cy="354" r="15"/><circle cx="534" cy="358" r="14"/><circle cx="566" cy="354" r="13"/>
+            </g>
+            <!-- Réz pántok elöl -->
+            <rect x="372" y="338" width="20" height="148" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            <rect x="564" y="338" width="20" height="148" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            ${!state.captainKeyTaken ? `
+              <!-- Kapitány arany főkulcsa -->
+              <g id="hit-captain-key" class="interactive">
+                <rect x="424" y="302" width="110" height="72" fill="transparent"/>
+                <g transform="translate(442, 336) rotate(-14)">
+                  <circle cx="14" cy="0" r="15" fill="#fef08a" stroke="#854d0e" stroke-width="3"/>
+                  <path d="M14 -8 L14 8 M6 0 L22 0" stroke="#854d0e" stroke-width="2.5"/>
+                  <rect x="28" y="-4" width="48" height="8" rx="3" fill="#facc15" stroke="#854d0e" stroke-width="2"/>
+                  <rect x="52" y="4" width="6" height="12" fill="#facc15" stroke="#854d0e" stroke-width="1.8"/>
+                  <rect x="64" y="4" width="6" height="9" fill="#facc15" stroke="#854d0e" stroke-width="1.8"/>
+                </g>
+              </g>
+            ` : `
+              <text x="478" y="416" text-anchor="middle" font-size="14" font-weight="700" fill="#fde047" font-family="Cinzel, serif">A kulcs nálad van!</text>
+            `}
+          </g>
+        `
+        : `
+          <!-- Zárt kincsesláda 4-irányú iránytűs lakattal -->
+          <g id="hit-chest" class="interactive">
+            <ellipse cx="478" cy="496" rx="164" ry="20" fill="#000" opacity="0.35"/>
+            <!-- Ívelt fedél -->
+            <path d="M336 364 Q336 312 478 312 Q620 312 620 364 Z" fill="#6b3e24" stroke="#2c190e" stroke-width="4"/>
+            <!-- Alsó test -->
+            <rect x="336" y="362" width="284" height="124" rx="8" fill="#5b341e" stroke="#2c190e" stroke-width="4"/>
+            <!-- Arany/réz sávok -->
+            <rect x="372" y="320" width="20" height="166" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            <rect x="564" y="320" width="20" height="166" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            <rect x="336" y="356" width="284" height="12" fill="url(#brassGrad)" stroke="#451a03" stroke-width="2"/>
+            <!-- Iránytűs főzár középen -->
+            <circle cx="478" cy="378" r="28" fill="url(#brassGrad)" stroke="#451a03" stroke-width="3"/>
+            <circle cx="478" cy="378" r="20" fill="#1e293b"/>
+            <polygon points="478,361 483,378 478,395 473,378" fill="#facc15"/>
+            <polygon points="461,378 478,373 495,378 478,383" fill="#38bdf8"/>
+          </g>
+        `;
+
+      return `
+        <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" class="w-full h-full block">
+          ${getCabinBaseSvg('#794f35')}
+
+          <!-- Vitorlás festmény a láda felett -->
+          <g id="hit-painting" class="interactive">
+            <rect x="358" y="88" width="240" height="162" rx="8" fill="url(#brassGrad)" stroke="#451a03" stroke-width="4"/>
+            <rect x="372" y="102" width="212" height="134" fill="#0f2942"/>
+            <!-- Vitorlás sziluett és telihold -->
+            <circle cx="524" cy="142" r="20" fill="#fef3c7"/>
+            <path d="M372 198 Q438 186 584 200 L584 236 L372 236 Z" fill="#0369a1"/>
+            <path d="M424 196 L516 196 L500 214 L438 214 Z" fill="#3a2315"/>
+            <line x1="468" y1="196" x2="468" y2="128" stroke="#78350f" stroke-width="4"/>
+            <path d="M468 134 Q498 158 468 186 Z" fill="#f8fafc"/>
+            <path d="M464 142 Q440 162 464 184 Z" fill="#e2e8f0"/>
+          </g>
+
+          <!-- Bal oldali dísz: keresztbe tett kardok -->
+          <g id="hit-swords" class="interactive" transform="translate(188, 224)">
+            <circle r="46" fill="#3a2315" stroke="#ca8a04" stroke-width="4"/>
+            <g transform="rotate(38)">
+              <rect x="-4" y="-66" width="8" height="90" rx="2" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>
+              <rect x="-14" y="20" width="28" height="6" rx="2" fill="#eab308"/>
+              <rect x="-5" y="26" width="10" height="24" rx="3" fill="#7c2d12"/>
+            </g>
+            <g transform="rotate(-38)">
+              <rect x="-4" y="-66" width="8" height="90" rx="2" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>
+              <rect x="-14" y="20" width="28" height="6" rx="2" fill="#eab308"/>
+              <rect x="-5" y="26" width="10" height="24" rx="3" fill="#7c2d12"/>
+            </g>
+          </g>
+
+          <!-- Kincsesláda -->
+          ${chestSvg}
+
+          <!-- Jobb oldali palackállvány (a zöld üvegben van a IV. = D üzenet!) -->
+          <g>
+            <ellipse cx="758" cy="494" rx="78" ry="14" fill="#000" opacity="0.28"/>
+            <rect x="688" y="266" width="140" height="222" rx="6" fill="#4f2f1c" stroke="#2c190e" stroke-width="3"/>
+            <rect x="702" y="280" width="112" height="92" rx="3" fill="#2c190e"/>
+            <rect x="702" y="388" width="112" height="84" rx="3" fill="#2c190e"/>
+
+            <!-- Barna dekor palack -->
+            <g>
+              <rect x="716" y="316" width="28" height="56" rx="6" fill="#78350f" stroke="#291205" stroke-width="2"/>
+              <rect x="724" y="298" width="12" height="20" rx="2" fill="#78350f"/>
+              <rect x="724" y="294" width="12" height="6" rx="1" fill="#d6c29d"/>
+            </g>
+
+            <!-- Interaktív zöld üvegpalack (IV. = D üzenettel!) -->
+            <g id="hit-bottle" class="interactive">
+              <rect x="752" y="286" width="52" height="88" fill="transparent"/>
+              <rect x="762" y="312" width="32" height="60" rx="8" fill="#059669" stroke="#064e3b" stroke-width="2.5"/>
+              <rect x="771" y="294" width="14" height="20" rx="2" fill="#059669" stroke="#064e3b" stroke-width="2"/>
+              ${!state.bottleOpened ? `
+                <!-- Parafadugó -->
+                <rect x="771" y="288" width="14" height="9" rx="2" fill="#d6c29d" stroke="#78350f" stroke-width="1.5"/>
+              ` : ''}
+              <!-- Feltekert cetli látszik belül -->
+              <rect x="773" y="328" width="10" height="30" rx="3" fill="#ecfdf5" transform="rotate(-12 778 343)"/>
+            </g>
+
+            <!-- Alsó rekesz -->
+            <circle cx="732" cy="436" r="18" fill="#7c2d12" stroke="#2c190e" stroke-width="2"/>
+            <circle cx="782" cy="436" r="18" fill="#78350f" stroke="#2c190e" stroke-width="2"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    function renderGlowWall4() {
+      return `
+        <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" class="w-full h-full block">
+          <g class="glow-gold">
+            <text x="478" y="286" text-anchor="middle" font-size="18" font-weight="800" fill="#fde047" font-family="Cinzel, serif">I. → II. → III. → IV.</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    /*************************************************************************
+     * AKTUÁLIS FAL KIRAJZOLÁSA ÉS ESEMÉNYEK BEKÖTÉSE
+     *************************************************************************/
+    function renderCurrentWall() {
+      renderWallIndicators();
+
+      let html = '';
+      let glowHtml = '';
+
+      if (state.currentWall === 0) {
+        html = renderWall1();
+        glowHtml = renderGlowWall1();
+      } else if (state.currentWall === 1) {
+        html = renderWall2();
+        glowHtml = renderGlowWall2();
+      } else if (state.currentWall === 2) {
+        html = renderWall3();
+        glowHtml = renderGlowWall3();
+      } else {
+        html = renderWall4();
+        glowHtml = renderGlowWall4();
+      }
+
+      wallStage.innerHTML = html;
+      glowStage.innerHTML = glowHtml;
+
+      if (state.lastDir) {
+        const svgEl = wallStage.querySelector('svg');
+        if (svgEl) {
+          svgEl.classList.add(state.lastDir === 'right' ? 'slide-from-right' : 'slide-from-left');
+        }
+        state.lastDir = '';
+      }
+
+      updateLightingUI();
+      bindWallInteractions();
+    }
+
+    function bindClick(id, handler) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (state.phase !== 'playing') return;
+        handler(el);
+      });
+    }
+
+    function bindWallInteractions() {
+      // ---------- 1. FAL ----------
+      bindClick('hit-cloth', () => {
+        state.clothMoved = !state.clothMoved;
+        playSfx('click');
+        renderCurrentWall();
+        if (state.clothMoved && !state.knifeTaken) {
+          showMessage('Félrehúztad a vörös kendőt! Egy éles Matrózkés hever alatta.', 'success');
+        }
+      });
+
+      bindClick('hit-knife', () => {
+        state.knifeTaken = true;
+        addItem('knife');
+        renderCurrentWall();
+        showMessage('Megszerezted a Matrózkést! Vajon mit vághatsz el vele a kabinban?', 'success');
+      });
+
+      bindClick('hit-lantern', () => {
+        state.lanternOff = !state.lanternOff;
+        playSfx('lantern');
+        renderCurrentWall();
+        if (state.lanternOff) {
+          showMessage('Eloltottad a hajólámpát! A holdfényben talán felragyog valami rejtett jel!', 'info');
+        } else {
+          showMessage('Újra meggyújtottad a lámpát.', 'info', 2000);
+        }
+      });
+
+      bindClick('hit-hat', (el) => {
+        el.classList.remove('wiggle');
+        void el.offsetWidth;
+        el.classList.add('wiggle');
+        playSfx('click');
+        if (!state.hatShaken) {
+          state.hatShaken = true;
+          setTimeout(() => {
+            renderCurrentWall();
+            showMessage('Megmozdítottad a kapitány kalapját! Hoppá, egy Arany dublon esett a padlóra!', 'success');
+          }, 220);
+        } else if (!state.doubloonFound) {
+          showMessage('Kattints a padlón csillogó arany dublonra!', 'info');
+        } else {
+          showMessage('A kapitány díszkalapja. Már nincs alatta semmi.', 'info');
+        }
+      });
+
+      bindClick('hit-doubloon', () => {
+        state.doubloonFound = true;
+        addItem('doubloon');
+        renderCurrentWall();
+        showMessage('Megtaláltad a rejtett Arany dublont! Bónusz kincs!', 'success');
+      });
+
+      bindClick('hit-buoy', () => {
+        playSfx('click');
+        showMessage('A mentőövön ez áll: „M/V Csillagfény – A sötét éjszakán a csillagtérkép mutatja az északi irányt!”', 'info');
+      });
+
+      bindClick('hit-exit-door', () => {
+        if (state.exitDoorOpen) {
+          endGame(true);
+          return;
+        }
+        if (state.selectedItem === 'captain_key') {
+          state.exitDoorOpen = true;
+          removeItem('captain_key');
+          playSfx('escape');
+          renderCurrentWall();
+          showMessage('A főkulcs kattant! Az ajtó kinyílt — kattints a kijáratra a szökéshez!', 'success', 0);
+        } else if (state.selectedItem) {
+          playSfx('locked');
+          showMessage('Ez a tárgy nem nyitja a nehéz kabinajtót.', 'warn');
+        } else {
+          playSfx('locked');
+          showMessage('A kabinajtó be van zárva! A kapitány főkulcsára lesz szükséged.', 'warn');
+        }
+      });
+
+      // ---------- 2. FAL ----------
+      bindClick('hit-left-drawer', () => {
+        state.leftDrawerOpen = true;
+        playSfx('unlock');
+        renderCurrentWall();
+        showMessage('Kinyitottad a fiókot! Egy kis Rézkulcs csillog benne.', 'success');
+      });
+
+      bindClick('hit-small-key', () => {
+        state.smallKeyTaken = true;
+        addItem('small_key');
+        renderCurrentWall();
+        showMessage('Felvetted a Rézkulcsot! Próbáld ki az íróasztal jobb oldali szekrényén.', 'success');
+      });
+
+      bindClick('hit-right-cabinet', () => {
+        if (state.selectedItem === 'small_key') {
+          state.cabinetUnlocked = true;
+          removeItem('small_key');
+          playSfx('unlock');
+          renderCurrentWall();
+          showMessage('A rézkulcs kinyitotta a szekrényt! Egy fontos irány-pergamen van benne!', 'success');
+        } else if (state.selectedItem) {
+          playSfx('locked');
+          showMessage('Ez nem illik a kis rézzárba.', 'warn');
+        } else {
+          playSfx('locked');
+          showMessage('Ez a szekrényajtó zárva van. Keresd meg a kulcsát!', 'warn');
+        }
+      });
+
+      bindClick('hit-clue-1', () => {
+        state.clue1Taken = true;
+        addItem('clue_1');
+        renderCurrentWall();
+        openInspectModal('clue_1');
+        showMessage('Megszerezted az első nyomot: I. = Kelet (K →)!', 'success');
+      });
+
+      bindClick('hit-window', () => {
+        if (state.selectedItem === 'spyglass' || state.clue3Taken) {
+          playSfx('spyglass');
+          if (!state.clue3Taken) {
+            state.clue3Taken = true;
+            addItem('clue_3');
+          }
+          spyglassModal.classList.remove('hidden');
+        } else {
+          playSfx('click');
+          showMessage('Messze egy világítótorony villog a sziklákon, de szabad szemmel homályos. Egy távcső kellene!', 'info');
+        }
+      });
+
+      bindClick('hit-logbook', () => {
+        playSfx('click');
+        showMessage('A hajónapló utolsó bejegyzése: „A kincsesláda zárját mindig I. → II. → III. → IV. sorrendben állítsd be!”', 'info');
+      });
+
+      bindClick('hit-inkwell', () => {
+        playSfx('click');
+        showMessage('Sötétkék tinta és egy hófehér lúdtoll. A kapitány sietve hagyta itt.', 'info');
+      });
+
+      // ---------- 3. FAL ----------
+      bindClick('hit-sack', () => {
+        if (state.selectedItem === 'knife') {
+          state.sackCut = true;
+          removeItem('knife');
+          playSfx('knife');
+          renderCurrentWall();
+          showMessage('Elvágtad a kötelet! Egy fényes Sárgaréz távcső csúszott ki a zsákból!', 'success');
+        } else if (state.selectedItem) {
+          playSfx('locked');
+          showMessage('Ezzel nem tudod elvágni a vastag kötelet!', 'warn');
+        } else {
+          playSfx('locked');
+          showMessage('A zsák szoros kötéllel van elkötözve. Egy éles kés kellene hozzá!', 'warn');
+        }
+      });
+
+      bindClick('hit-spyglass', () => {
+        state.spyglassTaken = true;
+        addItem('spyglass');
+        renderCurrentWall();
+        showMessage('Megszerezted a Sárgaréz távcsövet! Nézz ki vele a tatablakon (2. fal)!', 'success');
+      });
+
+      bindClick('hit-star-map', () => {
+        if (state.lanternOff) {
+          if (!state.clue2Taken) {
+            state.clue2Taken = true;
+            addItem('clue_2');
+            openInspectModal('clue_2');
+            showMessage('A holdfényben tisztán világít: II. = Észak (É ↑)!', 'success');
+          } else {
+            openInspectModal('clue_2');
+          }
+        } else {
+          playSfx('click');
+          showMessage('Halvány csillagtérkép. Talán holdfényben jobban látszik — oltsd el a hajólámpát az 1. falon!', 'info');
+        }
+      });
+
+      bindClick('hit-globe', () => {
+        playSfx('click');
+        showMessage('Egy régi földgömb. A rézgyűrűn négy égtáj látszik: Észak, Kelet, Dél, Nyugat.', 'info');
+      });
+
+      // ---------- 4. FAL ----------
+      bindClick('hit-painting', () => {
+        playSfx('click');
+        showMessage('A kapitány büszkesége, a Csillagfény vitorlás. Nem mozdul, erősen a falhoz szögezték.', 'info');
+      });
+
+      bindClick('hit-swords', () => {
+        playSfx('click');
+        showMessage('Két díszes tengerészkard. Ezeket nem éri meg levenni a falról.', 'info');
+      });
+
+      bindClick('hit-bottle', (el) => {
+        if (!state.bottleOpened) {
+          state.bottleOpened = true;
+          playSfx('cork');
+          el.classList.remove('wiggle');
+          void el.offsetWidth;
+          el.classList.add('wiggle');
+          setTimeout(() => {
+            if (!state.clue4Taken) {
+              state.clue4Taken = true;
+              addItem('clue_4');
+              openInspectModal('clue_4');
+              renderCurrentWall();
+              showMessage('Kipattant a dugó! A palackpostán ez áll: IV. = Dél (D ↓)!', 'success');
+            }
+          }, 180);
+        } else if (state.clue4Taken) {
+          openInspectModal('clue_4');
+        }
+      });
+
+      bindClick('hit-chest', () => {
+        openChestModal();
+      });
+
+      bindClick('hit-captain-key', () => {
+        state.captainKeyTaken = true;
+        addItem('captain_key');
+        renderCurrentWall();
+        showMessage('Megszerezted a Kapitány főkulcsát!! Irány az 1. fal kabinajtaja!', 'success');
+      });
+    }
+
+    /*************************************************************************
+     * IRÁNYTŰS KINCSESLÁDA-ZÁR MODÁL
+     *************************************************************************/
+    function openChestModal() {
+      renderChestClueStrip();
+      renderCompassDials();
+      chestModal.classList.remove('hidden');
+      playSfx('click');
+    }
+
+    function closeChestModal() {
+      chestModal.classList.add('hidden');
+    }
+
+    function renderChestClueStrip() {
+      const noteIds = ['clue_1', 'clue_2', 'clue_3', 'clue_4'];
+      const collected = noteIds.filter(id => state.inventory.includes(id));
+
+      if (collected.length === 0) {
+        chestClueStrip.innerHTML = `<span class="text-[11px] text-stone-400">Még nem gyűjtöttél irány-nyomokat.</span>`;
+        return;
+      }
+
+      chestClueStrip.innerHTML = collected.map(id => {
+        const it = ITEMS[id];
+        const meta = DIR_META[it.dir];
+        return `
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-stone-950 border text-amber-50" style="border-color:${meta.color}">
+            <span class="text-stone-400">${it.roman}</span>
+            <span style="color:${meta.color}">${it.dir} ${meta.arrow}</span>
+          </span>
+        `;
+      }).join('');
+    }
+
+    function renderCompassDials() {
+      const romans = ['I.', 'II.', 'III.', 'IV.'];
+      dialGrid.innerHTML = '';
+
+      for (let i = 0; i < 4; i++) {
+        const dir = DIRECTIONS[dialIndices[i]];
+        const meta = DIR_META[dir];
+        const col = document.createElement('div');
+        col.className = 'dial-col bg-stone-950/75 border border-amber-500/35 rounded-2xl p-2 flex flex-col items-center';
+        col.innerHTML = `
+          <span class="font-display text-[11px] font-bold text-amber-300/90 mb-1">${romans[i]}</span>
+          <button type="button" data-dial="${i}" data-step="-1" aria-label="Előző égtáj"
+            class="dial-btn w-full py-1 rounded-lg bg-stone-700 hover:bg-stone-600 text-amber-100 text-xs font-bold">▲</button>
+          <div class="dial-wheel relative w-14 h-14 sm:w-16 sm:h-16 my-1.5 rounded-full bg-gradient-to-br from-slate-800 to-slate-950 border-2 flex flex-col items-center justify-center shadow-inner" style="border-color:${meta.color}">
+            <svg viewBox="0 0 36 36" class="w-7 h-7 transition-transform duration-200" style="transform: rotate(${meta.angle}deg)">
+              <polygon points="18,4 24,20 18,16 12,20" fill="${meta.color}"/>
+              <polygon points="18,32 23,20 18,22 13,20" fill="#475569"/>
+            </svg>
+            <span class="font-display text-xs font-extrabold leading-none -mt-0.5" style="color:${meta.color}">${dir}</span>
+          </div>
+          <button type="button" data-dial="${i}" data-step="1" aria-label="Következő égtáj"
+            class="dial-btn w-full py-1 rounded-lg bg-stone-700 hover:bg-stone-600 text-amber-100 text-xs font-bold">▼</button>
+        `;
+        dialGrid.appendChild(col);
+      }
+
+      dialGrid.querySelectorAll('[data-dial]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-dial'));
+          const step = Number(btn.getAttribute('data-step'));
+          dialIndices[idx] = (dialIndices[idx] + step + 4) % 4;
+          playSfx('ratchet');
+          renderCompassDials();
+        });
+      });
+    }
+
+    function attemptUnlockChest() {
+      const current = dialIndices.map(i => DIRECTIONS[i]);
+      const ok = CHEST_CODE.every((dir, i) => dir === current[i]);
+
+      if (ok) {
+        state.chestUnlocked = true;
+        playSfx('unlock');
+        setTimeout(() => {
+          closeChestModal();
+          renderCurrentWall();
+          showMessage('Az iránytűs zár kattant és a láda felnyílt! Vedd ki a Kapitány főkulcsát!', 'success');
+        }, 250);
+      } else {
+        playSfx('error');
+        chestCard.classList.remove('shake');
+        void chestCard.offsetWidth;
+        chestCard.classList.add('shake');
+        showMessage('A zár nem enged! Ellenőrizd az égtájakat I.-től IV.-ig.', 'warn', 2600);
+      }
+    }
+
+    /*************************************************************************
+     * KONTEXTUÁLIS TIPPRENDSZER
+     *************************************************************************/
+    function giveSmartHint() {
+      if (state.phase !== 'playing') return;
+      state.hintsUsed += 1;
+      playSfx('click');
+
+      if (!state.clothMoved) {
+        showMessage('Tipp: Az 1. falon nézd meg, mi rejtőzik a hordón lévő vörös kendő alatt!', 'info', 5200);
+      } else if (!state.knifeTaken) {
+        showMessage('Tipp: Vedd fel a Matrózkést a hordó tetejéről (1. fal)!', 'info', 5200);
+      } else if (!state.sackCut) {
+        showMessage('Tipp: Válaszd ki a Matrózkést, és vágd fel a 3. falon függő vászonzsákot!', 'info', 5200);
+      } else if (!state.spyglassTaken) {
+        showMessage('Tipp: Vedd ki a Sárgaréz távcsövet a felvágott zsákból (3. fal)!', 'info', 5200);
+      } else if (!state.clue3Taken) {
+        showMessage('Tipp: Válaszd ki a Távcsövet, és kattints a nagy tatablakra a 2. falon!', 'info', 5200);
+      } else if (!state.smallKeyTaken) {
+        showMessage('Tipp: Nyisd ki az íróasztal bal oldali fiókját a 2. falon!', 'info', 5200);
+      } else if (!state.cabinetUnlocked) {
+        showMessage('Tipp: Használd a Rézkulcsot a 2. falon lévő íróasztal jobb oldali szekrényén!', 'info', 5200);
+      } else if (!state.clue1Taken) {
+        showMessage('Tipp: Vedd ki az I. térképcetlit a nyitott szekrényből (2. fal)!', 'info', 5200);
+      } else if (!state.clue2Taken) {
+        showMessage('Tipp: Oltsd el a hajólámpát az 1. falon, majd kattints a 3. falon lévő csillagtérképre!', 'info', 5200);
+      } else if (!state.clue4Taken) {
+        showMessage('Tipp: A 4. fal jobb oldalán lévő palackállványon nyisd ki a zöld üveget!', 'info', 5200);
+      } else if (!state.chestUnlocked) {
+        showMessage('Tipp: Állítsd be a kincsesládát (4. fal) ebben a sorrendben: K – É – Ny – D!', 'info', 5500);
+      } else if (!state.captainKeyTaken) {
+        showMessage('Tipp: Vedd ki a Kapitány főkulcsát a nyitott ládából!', 'info', 5200);
+      } else if (!state.exitDoorOpen) {
+        showMessage('Tipp: Menj az 1. falra, válaszd ki a Főkulcsot, és kattints a kabinajtóra!', 'info', 5200);
+      } else {
+        showMessage('Tipp: Nyitva az ajtó — kattints a kijáratra!', 'success', 4500);
+      }
+    }
+
+    /*************************************************************************
+     * JÁTÉKMENET (INDÍTÁS, SZÜNET, BEFEJEZÉS)
+     *************************************************************************/
+    function startGame() {
+      ensureAudio();
+      playSfx('click');
+      state = createInitialState();
+      state.phase = 'playing';
+      dialIndices = [0, 0, 0, 0];
+
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      closeChestModal();
+      spyglassModal.classList.add('hidden');
+      inspectModal.classList.add('hidden');
+
+      updateTimerUI();
+      renderInventory();
+      renderCurrentWall();
+      startTimer();
+      showMessage('5 perced van kijutni! Kutasd át mind a 4 falat a hajókabinban.', 'info', 4400);
+    }
+
+    function pauseGame() {
+      if (state.phase !== 'playing') return;
+      state.phase = 'paused';
+      pauseOverlay.classList.remove('hidden');
+      playSfx('click');
+    }
+
+    function resumeGame() {
+      if (state.phase !== 'paused') return;
+      state.phase = 'playing';
+      pauseOverlay.classList.add('hidden');
+      playSfx('click');
+    }
+
+    function endGame(won) {
+      state.phase = won ? 'won' : 'lost';
+      clearInterval(timerInterval);
+      closeChestModal();
+      spyglassModal.classList.add('hidden');
+      inspectModal.classList.add('hidden');
+      hideMessage();
+
+      const iconBox = document.getElementById('endIconBox');
+      const endTitle = document.getElementById('endTitle');
+      const endSubtitle = document.getElementById('endSubtitle');
+
+      if (won) {
+        const spent = GAME_DURATION - state.timeLeft;
+        iconBox.className = 'mx-auto w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30 mb-3 text-stone-950';
+        iconBox.innerHTML = `<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+        endTitle.textContent = 'Szabad a tenger!';
+        endSubtitle.textContent = `Gratulálok, kapitány! ${formatTime(spent)} alatt kijutottál a kabinból.`;
+        playSfx('escape');
+      } else {
+        iconBox.className = 'mx-auto w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-rose-500 to-orange-600 flex items-center justify-center shadow-lg shadow-rose-500/30 mb-3 text-white';
+        iconBox.innerHTML = `<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+        endTitle.textContent = 'Lejárt az idő!';
+        endSubtitle.textContent = 'A hajó kifutott, mielőtt kijutottál. Próbáld meg újra!';
+        playSfx('error');
+      }
+
+      document.getElementById('endStatTime').textContent = formatTime(state.timeLeft);
+      document.getElementById('endStatHints').textContent = String(state.hintsUsed);
+      document.getElementById('endStatSecret').textContent = `${state.doubloonFound ? 1 : 0}/1`;
+
+      endOverlay.classList.remove('hidden');
+    }
+
+    /*************************************************************************
+     * ESEMÉNYKEZELŐK BEKÖTÉSE (KATTINTÁS, BILLENTYŰZET, SWIPE)
+     *************************************************************************/
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('playAgainBtn').addEventListener('click', startGame);
+    document.getElementById('restartFromPauseBtn').addEventListener('click', startGame);
+    document.getElementById('pauseBtn').addEventListener('click', pauseGame);
+    document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+    document.getElementById('hintBtn').addEventListener('click', giveSmartHint);
+    document.getElementById('closeMsgBtn').addEventListener('click', hideMessage);
+    document.getElementById('prevWallBtn').addEventListener('click', () => turnWall(-1));
+    document.getElementById('nextWallBtn').addEventListener('click', () => turnWall(1));
+    document.getElementById('turnLeftTextBtn').addEventListener('click', () => turnWall(-1));
+    document.getElementById('turnRightTextBtn').addEventListener('click', () => turnWall(1));
+    document.getElementById('closeChestBtn').addEventListener('click', closeChestModal);
+    document.getElementById('chestUnlockBtn').addEventListener('click', attemptUnlockChest);
+    document.getElementById('closeSpyglassBtn').addEventListener('click', () => spyglassModal.classList.add('hidden'));
+    document.getElementById('closeInspectBtn').addEventListener('click', () => inspectModal.classList.add('hidden'));
+
+    document.getElementById('inspectBtn').addEventListener('click', () => {
+      if (state.selectedItem) openInspectModal(state.selectedItem);
+    });
+
+    document.getElementById('soundBtn').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundOnIcon').classList.toggle('hidden', !soundEnabled);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', soundEnabled);
+      if (soundEnabled) playSfx('click');
+    });
+
+    // Modálok bezárása háttérkattintással
+    chestModal.addEventListener('click', (e) => {
+      if (e.target === chestModal) closeChestModal();
+    });
+    spyglassModal.addEventListener('click', (e) => {
+      if (e.target === spyglassModal) spyglassModal.classList.add('hidden');
+    });
+    inspectModal.addEventListener('click', (e) => {
+      if (e.target === inspectModal) inspectModal.classList.add('hidden');
+    });
+
+    // Billentyűzet támogatás
+    window.addEventListener('keydown', (e) => {
+      if (!chestModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') closeChestModal();
+        else if (e.key === 'Enter') attemptUnlockChest();
+        return;
+      }
+      if (!spyglassModal.classList.contains('hidden')) {
+        if (e.key === 'Escape' || e.key === 'Enter') spyglassModal.classList.add('hidden');
+        return;
+      }
+      if (!inspectModal.classList.contains('hidden')) {
+        if (e.key === 'Escape' || e.key === 'Enter') inspectModal.classList.add('hidden');
+        return;
+      }
+
+      if (state.phase === 'playing') {
+        if (e.key === 'ArrowLeft') turnWall(-1);
+        if (e.key === 'ArrowRight') turnWall(1);
+        if (e.key === 'Escape' || e.key.toLowerCase() === 'p') pauseGame();
+      } else if (state.phase === 'paused' && (e.key === 'Escape' || e.key.toLowerCase() === 'p')) {
+        resumeGame();
+      }
+    });
+
+    // Mobil csúsztatás (swipe) falváltáshoz
+    roomViewport.addEventListener('touchstart', (e) => {
+      if (state.phase !== 'playing') return;
+      touchStartX = e.changedTouches[0].clientX;
+      touchStartY = e.changedTouches[0].clientY;
+    }, { passive: true });
+
+    roomViewport.addEventListener('touchend', (e) => {
+      if (state.phase !== 'playing' || touchStartX === null) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartX = null;
+      touchStartY = null;
+
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0) turnWall(1);
+        else turnWall(-1);
+      }
+    }, { passive: true });
+
+    // Kezdeti kirajzolás ablakbetöltéskor
+    window.addEventListener('load', () => {
+      state = createInitialState();
+      updateTimerUI();
+      renderInventory();
+      renderCurrentWall();
+    });
+  </script>
+</body>
+</html>
