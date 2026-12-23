@@ -1,0 +1,3095 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Kocka Labirintus</title>
+    <!-- Tailwind CSS a reszponzív, modern kezelőfelülethez -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter betűtípus -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js r128 a 3D megjelenítéshez -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #141414;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: grab;
+        }
+        #game-canvas:active {
+            cursor: grabbing;
+        }
+        /* Érintés visszajelző gyűrű a koppintás helyén */
+        .tap-ripple {
+            position: fixed;
+            width: 34px;
+            height: 34px;
+            margin-left: -17px;
+            margin-top: -17px;
+            border-radius: 9999px;
+            border: 3px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+            pointer-events: none;
+            z-index: 30;
+            animation: rippleOut 0.45s ease-out forwards;
+        }
+        @keyframes rippleOut {
+            0% { transform: scale(0.35); opacity: 1; }
+            100% { transform: scale(1.85); opacity: 0; }
+        }
+        /* Hibás kód rázás animáció */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+        /* Toast üzenet animáció */
+        @keyframes slideDownFade {
+            0% { transform: translate(-50%, -14px); opacity: 0; }
+            15% { transform: translate(-50%, 0); opacity: 1; }
+            85% { transform: translate(-50%, 0); opacity: 1; }
+            100% { transform: translate(-50%, -10px); opacity: 0; }
+        }
+        .toast-active {
+            animation: slideDownFade 2.6s ease forwards;
+        }
+        /* Kiválasztott felszerelés tárgy enyhe pulzálása */
+        @keyframes itemPulse {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 10px rgba(251, 191, 36, 0.4); }
+            50% { box-shadow: 0 0 0 3px rgba(253, 224, 71, 1), 0 0 16px rgba(251, 191, 36, 0.65); }
+        }
+        .item-selected {
+            animation: itemPulse 1.4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <!-- Fő 3D vászon konténer -->
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+    </div>
+
+    <!-- Folyamatos játék közbeni felső HUD sáv -->
+    <div id="hud" class="hidden fixed top-0 left-0 right-0 z-20 pointer-events-none p-2 sm:p-3 flex flex-wrap items-start justify-between gap-2">
+        <!-- Bal felső: Szint, lépésszám és segédgombok -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <div class="bg-stone-900/75 backdrop-blur-md border border-amber-200/25 text-amber-50 px-3 py-1.5 rounded-xl shadow-lg flex items-center gap-2">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                <span id="floor-indicator" class="text-xs sm:text-sm font-bold tracking-wide">Szint: 1 / 4</span>
+            </div>
+            <div class="bg-stone-900/75 backdrop-blur-md border border-amber-200/25 text-stone-100 px-3 py-1.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium">
+                <span id="step-indicator">0 lépés</span>
+            </div>
+            <button id="tasks-btn" title="Feladatok és kódjegyzék" aria-label="Feladatok és kódjegyzék"
+                class="bg-stone-900/75 hover:bg-stone-800/90 active:scale-95 backdrop-blur-md border border-amber-200/25 text-amber-100 px-2.5 py-1.5 rounded-xl shadow-lg transition text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                <span>📋</span>
+                <span id="tasks-indicator">0/4</span>
+            </button>
+            <button id="audio-toggle-btn" title="Hang ki/be" aria-label="Hang ki/be"
+                class="bg-stone-900/75 hover:bg-stone-800/90 active:scale-95 backdrop-blur-md border border-amber-200/25 text-amber-100 p-2 rounded-xl shadow-lg transition text-xs sm:text-sm leading-none">
+                <span id="audio-icon">🔊</span>
+            </button>
+            <button id="help-btn" title="Súgó" aria-label="Súgó"
+                class="bg-stone-900/75 hover:bg-stone-800/90 active:scale-95 backdrop-blur-md border border-amber-200/25 text-amber-100 px-2.5 py-1.5 rounded-xl shadow-lg transition text-xs sm:text-sm font-bold">
+                ?
+            </button>
+            <button id="restart-hud-btn" title="Új labirintus" aria-label="Új labirintus"
+                class="bg-stone-900/75 hover:bg-stone-800/90 active:scale-95 backdrop-blur-md border border-amber-200/25 text-amber-100 px-2.5 py-1.5 rounded-xl shadow-lg transition text-xs sm:text-sm font-semibold">
+                ↻
+            </button>
+        </div>
+
+        <!-- Jobb felső: Felszerelés (4 gyűjthető tárgy) -->
+        <div id="inventory-bar" class="pointer-events-auto bg-stone-900/75 backdrop-blur-md border border-amber-200/25 px-2.5 py-1.5 rounded-xl shadow-lg flex items-center gap-1.5 sm:gap-2">
+            <!-- Dinamikusan töltődik fel a 4 tárgyhellyel -->
+        </div>
+    </div>
+
+    <!-- Középső diszkrét célpontjelző asztali használathoz -->
+    <div id="center-dot" class="hidden fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-white/60 ring-1 ring-black/30 pointer-events-none z-10"></div>
+
+    <!-- Alsó diszkrét tippsor -->
+    <div id="bottom-hint" class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[92vw]">
+        <div class="bg-stone-900/65 backdrop-blur-md border border-amber-100/20 text-amber-50/90 text-[11px] sm:text-xs font-medium px-3.5 py-1.5 rounded-full shadow-lg text-center whitespace-nowrap overflow-hidden text-ellipsis">
+            Húzd a nézelődéshez · Koppints átjáróra, létrára, képre vagy tárgyra
+        </div>
+    </div>
+
+    <!-- Felugró értesítés (Toast) -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none bg-stone-900/90 border border-amber-400/50 text-amber-50 px-4 py-2.5 rounded-2xl shadow-2xl text-sm font-semibold whitespace-nowrap max-w-[92vw] overflow-hidden text-ellipsis"></div>
+
+    <!-- Indító képernyő -->
+    <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-gradient-to-br from-stone-950/90 via-stone-900/85 to-amber-950/85 backdrop-blur-sm">
+        <div class="w-full max-w-md bg-stone-900/90 border border-amber-300/30 rounded-3xl shadow-2xl p-6 sm:p-7 text-stone-100">
+            <div class="flex items-center justify-center mb-3">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 shadow-lg flex items-center justify-center text-3xl">
+                    🧊
+                </div>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-center text-amber-100 tracking-tight mb-2">
+                3D Kocka Labirintus
+            </h1>
+            <p class="text-center text-stone-300 text-sm mb-5 leading-relaxed">
+                Szabadulj ki a sötét 3D kockából: gyűjts szerszámokat és kulcsokat, nyiss ki zárt ládákat és rácsos ajtókat, majd állítsd össze a 4 feladatból a végső kódot!
+            </p>
+
+            <!-- Kockaméret választó -->
+            <div class="mb-5">
+                <div class="text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-2 text-center">Labirintus mérete</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" data-size="3" class="size-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-bold transition bg-stone-800/80 border-stone-600 text-stone-300 hover:border-amber-400/60">
+                        3×3×3<br><span class="text-[10px] font-normal opacity-75">Gyors</span>
+                    </button>
+                    <button type="button" data-size="4" class="size-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-bold transition bg-amber-500/20 border-amber-400 text-amber-200 ring-1 ring-amber-400/50">
+                        4×4×4<br><span class="text-[10px] font-normal opacity-80">Kiegyensúlyozott</span>
+                    </button>
+                    <button type="button" data-size="5" class="size-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-bold transition bg-stone-800/80 border-stone-600 text-stone-300 hover:border-amber-400/60">
+                        5×5×5<br><span class="text-[10px] font-normal opacity-75">Nagy</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Rövid útmutató -->
+            <div class="bg-stone-950/60 border border-stone-700/70 rounded-2xl p-3.5 mb-5 text-xs sm:text-sm text-stone-300 space-y-1.5">
+                <div class="flex items-start gap-2">
+                    <span class="text-amber-400 font-bold">👆</span>
+                    <span><b>Nézelődés:</b> húzd az ujjad vagy az egeret bármerre.</span>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-amber-400 font-bold">🚪</span>
+                    <span><b>Haladás:</b> koppints/kattints egy látható átjáróra vagy létrára (asztalin WASD + Space/Shift is működik).</span>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-amber-400 font-bold">🖼️</span>
+                    <span><b>Képek:</b> megérintve 5 másodpercre elfordulnak. Harmaduk a <b>legrövidebb helyes út</b> irányát mutatja, egy különleges kép az utolsó zónában a <b>4. számjegyet</b> rejti.</span>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-amber-400 font-bold">🔐</span>
+                    <span><b>Szabadulószoba:</b> használd a csavarhúzót a fali panelon, és a kulcsokat a <b>zárt ládákhoz</b> és <b>zárt ajtókhoz</b> — minden feladat 1 kódszámjegyet ad!</span>
+                </div>
+            </div>
+
+            <button id="start-btn" type="button"
+                class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-[0.98] text-stone-950 font-extrabold text-base sm:text-lg shadow-xl shadow-orange-950/50 transition cursor-pointer">
+                Játék indítása
+            </button>
+        </div>
+    </div>
+
+    <!-- Súgó ablak -->
+    <div id="help-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-stone-900 border border-amber-300/30 rounded-3xl p-5 text-stone-100 shadow-2xl">
+            <h2 class="text-lg font-bold text-amber-200 mb-3">Irányítás és szabályok</h2>
+            <ul class="text-xs sm:text-sm text-stone-300 space-y-2 mb-5 leading-relaxed">
+                <li>• <b>Nézelődés:</b> húzd a képernyőt mobilon vagy egérrel.</li>
+                <li>• <b>Közlekedés:</b> koppints egy nyitott ajtóra, létrára vagy nyílásra. Falon, képen és zárt ajtón keresztül nem lehet átmenni.</li>
+                <li>• <b>Használható tárgyak:</b> koppints a csavarozott panelra, zárt ládára vagy zárt ajtóra (a megfelelő tárgyat a táskádban is kiválaszthatod, vagy közvetlenül felhasználhatod).</li>
+                <li>• <b>4 feladat, 4 számjegy:</b> a végső kijárati kód csak az összes feladat megoldásával áll össze: fali panel, bronzláda, kis zárt doboz és titkos falikép.</li>
+                <li>• <b>Kódjegyzék:</b> a felső <b>📋</b> gomb vagy a megsárgult papír mutatja az eddig megszerzett számjegyeket.</li>
+                <li>• <b>Billentyűzet (opcionális):</b> WASD / nyilak lépéshez, Space felmászáshoz, Shift lemászáshoz.</li>
+            </ul>
+            <button id="help-close-btn" type="button"
+                class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold transition">
+                Rendben
+            </button>
+        </div>
+    </div>
+
+    <!-- Kódjegyzék és Megsárgult papír ablak -->
+    <div id="notes-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-stone-900 border border-stone-500/60 rounded-3xl p-5 text-stone-100 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-lg font-bold text-stone-100 flex items-center gap-2">
+                    <span>📜</span>
+                    <span>Feladatok és kódjegyzék</span>
+                </h2>
+                <span id="notes-progress-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-stone-800 border border-stone-600 text-amber-200">0/4</span>
+            </div>
+
+            <!-- Megszerzett 4 kódszámjegy -->
+            <div class="bg-stone-950/80 border border-stone-700 rounded-2xl p-3 mb-4">
+                <div class="text-[11px] uppercase tracking-wider text-stone-400 text-center mb-2 font-semibold">Megszerzett kódrészletek</div>
+                <div id="notes-code-slots" class="flex justify-center gap-2.5">
+                    <!-- Dinamikusan töltődik fel -->
+                </div>
+            </div>
+
+            <!-- Régi megsárgult papír tartalom (ha már megtaláltad) -->
+            <div id="notes-paper-box" class="bg-stone-800/80 border border-stone-600/70 rounded-2xl p-3 mb-4 text-xs text-stone-300 leading-relaxed italic">
+                A régi megsárgult papír még a bronzládában van elzárva.
+            </div>
+
+            <!-- 4 feladat állapota -->
+            <div id="notes-task-list" class="space-y-2 mb-5 text-xs sm:text-sm">
+                <!-- Dinamikusan töltődik fel -->
+            </div>
+
+            <button id="notes-close-btn" type="button"
+                class="w-full py-2.5 rounded-xl bg-stone-700 hover:bg-stone-600 border border-stone-500 text-stone-100 font-bold transition">
+                Bezárás
+            </button>
+        </div>
+    </div>
+
+    <!-- Kijárati kódzár ablak -->
+    <div id="lock-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div id="lock-card" class="w-full max-w-xs sm:max-w-sm bg-stone-900 border-2 border-emerald-400/50 rounded-3xl p-5 sm:p-6 shadow-2xl text-stone-100">
+            <div class="text-center mb-3">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-2xl mb-2">
+                    🔒
+                </div>
+                <h2 class="text-xl font-extrabold text-emerald-300">Kijárati kódzár</h2>
+                <p id="lock-subtitle" class="text-xs sm:text-sm text-stone-300 mt-1">
+                    Add meg a 4 feladat megoldásával megszerzett kódot!
+                </p>
+            </div>
+
+            <!-- Állapotjelző, ha még nincs minden feladat kész -->
+            <div id="lock-status-box" class="hidden bg-stone-950/80 border border-amber-500/40 rounded-2xl p-3 mb-3 text-xs text-stone-200 space-y-1.5">
+                <div class="font-bold text-amber-300 text-center">A végső zár reteszelve van!</div>
+                <div id="lock-missing-list" class="space-y-1 text-stone-300"></div>
+            </div>
+
+            <!-- Kód kijelző -->
+            <div id="code-display" class="flex justify-center gap-2.5 my-4">
+                <div class="code-slot w-12 h-14 rounded-xl bg-stone-950 border-2 border-stone-600 flex items-center justify-center text-2xl font-mono font-bold text-emerald-300">•</div>
+                <div class="code-slot w-12 h-14 rounded-xl bg-stone-950 border-2 border-stone-600 flex items-center justify-center text-2xl font-mono font-bold text-emerald-300">•</div>
+                <div class="code-slot w-12 h-14 rounded-xl bg-stone-950 border-2 border-stone-600 flex items-center justify-center text-2xl font-mono font-bold text-emerald-300">•</div>
+                <div class="code-slot w-12 h-14 rounded-xl bg-stone-950 border-2 border-stone-600 flex items-center justify-center text-2xl font-mono font-bold text-emerald-300">•</div>
+            </div>
+
+            <div id="lock-error" class="h-5 text-center text-xs font-semibold text-rose-400 mb-2"></div>
+
+            <!-- Érintőbarát numerikus billentyűzet -->
+            <div id="lock-keypad-wrap" class="grid grid-cols-3 gap-2 mb-3">
+                <button type="button" data-key="1" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">1</button>
+                <button type="button" data-key="2" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">2</button>
+                <button type="button" data-key="3" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">3</button>
+                <button type="button" data-key="4" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">4</button>
+                <button type="button" data-key="5" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">5</button>
+                <button type="button" data-key="6" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">6</button>
+                <button type="button" data-key="7" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">7</button>
+                <button type="button" data-key="8" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">8</button>
+                <button type="button" data-key="9" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">9</button>
+                <button type="button" data-key="back" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-base text-amber-300 border border-stone-700 transition">⌫</button>
+                <button type="button" data-key="0" class="keypad-btn py-3 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 font-bold text-lg text-stone-100 border border-stone-700 transition">0</button>
+                <button type="button" data-key="ok" class="keypad-btn py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 font-extrabold text-base text-stone-950 transition">OK</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button id="open-notes-from-lock-btn" type="button"
+                    class="py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-semibold transition">
+                    📋 Jegyzet
+                </button>
+                <button id="lock-cancel-btn" type="button"
+                    class="py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 text-xs sm:text-sm font-semibold transition">
+                    Vissza
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Győzelmi képernyő -->
+    <div id="win-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-stone-900 border-2 border-emerald-400/60 rounded-3xl p-6 text-center text-stone-100 shadow-2xl">
+            <div class="text-5xl mb-3">🎉</div>
+            <h2 class="text-2xl font-extrabold text-emerald-300 mb-2">Kijutottál!</h2>
+            <p class="text-sm text-stone-300 mb-5">
+                Sikeresen feltörted a kijárati zárat és kiszabadultál a kockából!
+            </p>
+            <div class="grid grid-cols-3 gap-2 mb-5">
+                <div class="bg-stone-950/70 border border-stone-700 rounded-2xl p-2.5">
+                    <div id="win-steps" class="text-lg font-extrabold text-amber-300">0</div>
+                    <div class="text-[10px] text-stone-400 uppercase font-semibold">Lépés</div>
+                </div>
+                <div class="bg-stone-950/70 border border-stone-700 rounded-2xl p-2.5">
+                    <div id="win-time" class="text-lg font-extrabold text-amber-300">0:00</div>
+                    <div class="text-[10px] text-stone-400 uppercase font-semibold">Idő</div>
+                </div>
+                <div class="bg-stone-950/70 border border-stone-700 rounded-2xl p-2.5">
+                    <div id="win-items" class="text-lg font-extrabold text-emerald-300">0/4</div>
+                    <div class="text-[10px] text-stone-400 uppercase font-semibold">Tárgy</div>
+                </div>
+            </div>
+            <button id="play-again-btn" type="button"
+                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.98] text-stone-950 font-extrabold text-base shadow-lg transition">
+                Új labirintus generálása
+            </button>
+        </div>
+    </div>
+
+    <!-- Hibaüzenet panel WebGL hiba esetére -->
+    <div id="error-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/95">
+        <div class="max-w-sm bg-stone-900 border border-rose-500/50 rounded-2xl p-5 text-center text-stone-100">
+            <h2 class="text-lg font-bold text-rose-400 mb-2">Hiba a 3D megjelenítés indításakor</h2>
+            <p id="error-message" class="text-sm text-stone-300"></p>
+        </div>
+    </div>
+
+    <script>
+        // --- Alapkonstansok ---
+        const CELL_SIZE = 10;
+        const EYE_OFFSET = 0.0;
+        const POSTER_SIZE = 2.9;
+        const POSTER_THICK = 0.12;
+        const WALL_OFFSET = 0.1;
+
+        // Fal bitmaszkok a 3D labirintus rácshoz
+        const WALL = {
+            RIGHT:  1,  // +X
+            LEFT:   2,  // -X
+            TOP:    4,  // +Y
+            BOTTOM: 8,  // -Y
+            BACK:   16, // +Z
+            FRONT:  32  // -Z
+        };
+
+        // A szabadulószoba 6 használható/olvasható tárgya
+        const ITEM_DEFS = [
+            { id: 'screwdriver', name: 'Csavarhúzó',            icon: '🪛', usable: true,  desc: 'A csavarozott fali panel kinyitásához.' },
+            { id: 'bronze_key',  name: 'Bronzkulcs',            icon: '🗝️', usable: true,  desc: 'A bronzláda zárját nyitja.' },
+            { id: 'paper',       name: 'Régi megsárgult papír', icon: '📜', usable: false, desc: 'Megnyitva olvashatod a kódrészleteket és nyomokat.' },
+            { id: 'iron_key',    name: 'Vaskulcs',              icon: '🔑', usable: true,  desc: 'Az első zárt vasajtót nyitja.' },
+            { id: 'silver_key',  name: 'Ezüstkulcs',            icon: '🗝️', usable: true,  desc: 'A kis kulcsra zárt dobozt nyitja.' },
+            { id: 'master_key',  name: 'Arany főkulcs',         icon: '🔑', usable: true,  desc: 'A második zárt kaput nyitja a kijárat felé.' }
+        ];
+
+        // A 4 kötelező feladat a végső 4 számjegyű kód megszerzéséhez
+        const TASK_DEFS = [
+            { id: 'task1', digitIdx: 0, title: 'Csavarozott fali panel',   hint: '1. zóna: nyisd ki a csavarhúzóval.' },
+            { id: 'task2', digitIdx: 1, title: 'Bronzláda',                hint: '1. zóna: nyisd ki a bronzkulccsal.' },
+            { id: 'task3', digitIdx: 2, title: 'Kis kulcsra zárt doboz',   hint: '2. zóna: nyisd ki az ezüstkulccsal.' },
+            { id: 'task4', digitIdx: 3, title: 'Titkos falikép',           hint: '3. zóna: fordítsd meg a jelölt képet.' }
+        ];
+
+        // --- Játékállapot változók ---
+        let SIZE = 4;                  // Aktuális kockaméret (3, 4 vagy 5)
+        let maze = [];                 // 3D rács: maze[x][y][z] = { walls, visited }
+        let finalCode = '1234';        // Véletlenszerű 4 jegyű kijárati kód
+        let codeDigits = ['1','2','3','4']; // A 4 feladatból külön-külön kiderülő számjegyek
+        let exitPathDir = {};          // Legrövidebb út következő lépése: key -> {dx, dy, dz}
+        let exitPathDist = {};         // Távolság a kijárattól: key -> steps
+        let posterSpots = [];          // Összegyűjtött lehetséges poszterhelyek
+
+        // Szabadulószoba zónák és interaktív szerkezetek
+        let mainPathCells = [];        // Kezdőszoba -> Kijárat cellák listája
+        let doorEdgeDefs = [];         // A 2 zárt ajtó éleinek koordinátái
+        let zoneCells = { 1: [], 2: [], 3: [] }; // 3 egymástól ajtókkal elválasztott zóna
+        let cellZoneMap = {};          // "x,y,z" -> 1 | 2 | 3
+        let lockedDoors = [];          // { id, a, b, reqKey, label, unlocked, meshList, ... }
+        let lockedChests = [];         // { id, reqKey, taskId, rewardItemId, digitIdx, unlocked, ... }
+        let ventPanels = [];           // { id, reqKey, taskId, rewardItemId, digitIdx, unlocked, ... }
+        let solvedTasks = new Set();   // Teljesített feladat azonosítók ('task1'..'task4')
+        let usedItems = new Set();     // Felhasznált tárgyak azonosítói
+        let selectedItemId = null;     // A táskában épp kiválasztott tárgy
+
+        // Three.js fő elemek
+        let scene = null;
+        let camera = null;
+        let renderer = null;
+        let worldGroup = null;         // Játékmenet összes 3D objektuma (könnyű takarításhoz)
+        let raycaster = null;
+        let playerLight = null;        // A kamerával mozgó meleg fényforrás
+
+        // Interakciós listák
+        let interactables = [];        // Átjárók, létrák, poszterek, tárgyak, kijárat
+        let wallMeshes = [];           // Minden tömör fal, padló, plafon és födémsáv (blokkolja az átkattintást)
+        let animatedItems = [];      // Lebegő, forgó gyűjthető tárgyak
+        let posterEntries = [];        // Összes poszter állapotkezelő objektuma
+        let posterTimers = [];         // Aktív 5 másodperces visszafordító időzítők
+        let animatedDoors = [];      // Nyíló zárt ajtók animációs adatai
+        let animatedChests = [];     // Nyíló zárt ládák animációs adatai
+        let animatedVents = [];      // Kicsavarozott fali panelek animációs adatai
+        let exitCube = null;           // Világító zöld kijárati kocka
+        let exitPulseHalo = null;      // Finom fénygyűrű a kijárat körül
+
+        // Játékos nézet és mozgás
+        let currentFloor = 0;
+        let currentCell = { x: 0, y: 0, z: 0 };
+        let yaw = 0;
+        let pitch = 0;
+        let isMoving = false;
+        let moveAnim = null;
+        let stepsTaken = 0;
+        let startTimeMs = 0;
+        let isGameActive = false;
+        let isModalOpen = false;
+        let hasExitedModalInExitRoom = false;
+
+        // Kódzár és felszerelés
+        let inventory = [];
+        let enteredCode = '';
+        let audioEnabled = true;
+        let audioCtx = null;
+        let toastTimeout = null;
+
+        // Pointer (egér + érintés) állapot
+        let activePointerId = null;
+        let pointerDownX = 0;
+        let pointerDownY = 0;
+        let pointerLastX = 0;
+        let pointerLastY = 0;
+        let pointerDownTime = 0;
+        let pointerMovedDist = 0;
+
+        // Megosztott textúrák és anyagok cache
+        let symbolTextures = [];
+        let wallMat, floorMat, ceilMat, trimMat, ladderMat, hitboxMat;
+        let posterEdgeMat;
+
+        // --- Hanghatások (külső fájl nélkül, Web Audio API) ---
+        function ensureAudio() {
+            if (!audioEnabled) return null;
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) {
+                        audioCtx = new AudioContextClass();
+                    }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+                return audioCtx;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function playTone(freq, duration, type = 'sine', volume = 0.08, endFreq = null) {
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            try {
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (endFreq !== null) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+                }
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            } catch (e) {
+                // Csendes hiba, ha a böngésző blokkolja a hangot
+            }
+        }
+
+        function playSound(kind) {
+            if (!audioEnabled) return;
+            switch (kind) {
+                case 'step':
+                    playTone(170, 0.09, 'triangle', 0.06, 110);
+                    break;
+                case 'climb':
+                    playTone(230, 0.08, 'triangle', 0.06, 300);
+                    setTimeout(() => playTone(290, 0.08, 'triangle', 0.05, 360), 140);
+                    break;
+                case 'flip':
+                    playTone(320, 0.14, 'sine', 0.055, 520);
+                    break;
+                case 'flipBack':
+                    playTone(440, 0.13, 'sine', 0.045, 250);
+                    break;
+                case 'pickup':
+                    playTone(523.25, 0.14, 'sine', 0.08, 659.25);
+                    setTimeout(() => playTone(783.99, 0.22, 'sine', 0.08, 1046.5), 110);
+                    break;
+                case 'key':
+                    playTone(620, 0.05, 'sine', 0.045, 540);
+                    break;
+                case 'error':
+                    playTone(180, 0.16, 'sawtooth', 0.06, 130);
+                    setTimeout(() => playTone(150, 0.22, 'sawtooth', 0.06, 100), 140);
+                    break;
+                case 'win':
+                    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+                        setTimeout(() => playTone(f, 0.28, 'triangle', 0.08), idx * 120);
+                    });
+                    break;
+                case 'locked':
+                    playTone(135, 0.11, 'square', 0.055, 110);
+                    setTimeout(() => playTone(115, 0.14, 'square', 0.055, 90), 115);
+                    break;
+                case 'unlock':
+                    playTone(340, 0.11, 'triangle', 0.075, 480);
+                    setTimeout(() => playTone(560, 0.22, 'triangle', 0.07, 420), 110);
+                    break;
+                case 'unscrew':
+                    playTone(260, 0.09, 'sawtooth', 0.04, 340);
+                    setTimeout(() => playTone(310, 0.09, 'sawtooth', 0.04, 410), 110);
+                    setTimeout(() => playTone(420, 0.16, 'triangle', 0.06, 220), 230);
+                    break;
+                case 'chestOpen':
+                    playTone(240, 0.18, 'triangle', 0.065, 390);
+                    setTimeout(() => playTone(523.25, 0.24, 'sine', 0.075, 783.99), 150);
+                    break;
+            }
+        }
+
+        // --- UI Segédfüggvények ---
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden', 'toast-active');
+            void el.offsetWidth; // Reflow a CSS animáció újraindításához
+            el.classList.add('toast-active');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                el.classList.add('hidden');
+                el.classList.remove('toast-active');
+            }, 2650);
+        }
+
+        function spawnTapRipple(clientX, clientY) {
+            const dot = document.createElement('div');
+            dot.className = 'tap-ripple';
+            dot.style.left = `${clientX}px`;
+            dot.style.top = `${clientY}px`;
+            document.body.appendChild(dot);
+            setTimeout(() => dot.remove(), 480);
+        }
+
+        function updateHUD() {
+            const floorEl = document.getElementById('floor-indicator');
+            const stepEl = document.getElementById('step-indicator');
+            if (floorEl) floorEl.textContent = `Szint: ${currentFloor + 1} / ${SIZE}`;
+            if (stepEl) stepEl.textContent = `${stepsTaken} lépés`;
+            updateTasksUI();
+        }
+
+        function updateTasksUI() {
+            const tasksEl = document.getElementById('tasks-indicator');
+            if (tasksEl) tasksEl.textContent = `${solvedTasks.size}/4`;
+            const badge = document.getElementById('notes-progress-badge');
+            if (badge) badge.textContent = `${solvedTasks.size}/4`;
+        }
+
+        function getItemDef(id) {
+            return ITEM_DEFS.find(d => d.id === id) || null;
+        }
+
+        function hasUsableItem(id) {
+            return inventory.some(i => i.id === id) && !usedItems.has(id);
+        }
+
+        function grantItemToInventory(itemId) {
+            const def = getItemDef(itemId);
+            if (!def || inventory.some(i => i.id === itemId)) return;
+            inventory.push(def);
+            updateInventoryUI();
+        }
+
+        function consumeItem(itemId) {
+            usedItems.add(itemId);
+            if (selectedItemId === itemId) selectedItemId = null;
+            updateInventoryUI();
+        }
+
+        function selectInventoryItem(itemId) {
+            if (!isGameActive && itemId !== 'paper') return;
+            const def = getItemDef(itemId);
+            if (!def) return;
+
+            const owned = inventory.some(i => i.id === itemId);
+            if (!owned) {
+                showToast(`Még nem találtad meg: ${def.name}`);
+                return;
+            }
+            if (itemId === 'paper') {
+                openNotesModal();
+                return;
+            }
+            if (usedItems.has(itemId)) {
+                showToast(`${def.name} már fel lett használva.`);
+                return;
+            }
+
+            if (selectedItemId === itemId) {
+                selectedItemId = null;
+                showToast(`${def.name} eltéve.`);
+            } else {
+                selectedItemId = itemId;
+                playSound('key');
+                showToast(`Kiválasztva: ${def.name} — ${def.desc}`);
+            }
+            updateInventoryUI();
+        }
+
+        function updateInventoryUI() {
+            const bar = document.getElementById('inventory-bar');
+            if (!bar) return;
+            bar.innerHTML = '';
+            ITEM_DEFS.forEach(def => {
+                const owned = inventory.some(i => i.id === def.id);
+                const isUsed = usedItems.has(def.id);
+                const isSelected = selectedItemId === def.id;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.title = owned
+                    ? (isUsed ? `${def.name} (felhasználva)` : `${def.name} — ${def.desc}`)
+                    : `${def.name} (még nincs meg)`;
+
+                let cls = 'relative w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-sm sm:text-lg transition cursor-pointer ';
+                if (!owned) {
+                    cls += 'bg-stone-800/70 border border-stone-600/60 opacity-30 grayscale';
+                } else if (isUsed) {
+                    cls += 'bg-stone-800/80 border border-emerald-500/45 opacity-60';
+                } else if (isSelected) {
+                    cls += 'bg-amber-400/35 border border-amber-300 scale-110 item-selected';
+                } else {
+                    cls += 'bg-amber-400/20 border border-amber-300/75 hover:bg-amber-400/30 active:scale-95 shadow-inner';
+                }
+                btn.className = cls;
+                btn.textContent = def.icon;
+
+                if (isUsed) {
+                    const mark = document.createElement('span');
+                    mark.className = 'absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-600 text-[9px] text-white font-bold flex items-center justify-center border border-stone-900';
+                    mark.textContent = '✓';
+                    btn.appendChild(mark);
+                }
+
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectInventoryItem(def.id);
+                });
+                bar.appendChild(btn);
+            });
+        }
+
+        function openNotesModal() {
+            const slotsEl = document.getElementById('notes-code-slots');
+            const listEl = document.getElementById('notes-task-list');
+            const paperBox = document.getElementById('notes-paper-box');
+            const badge = document.getElementById('notes-progress-badge');
+
+            if (badge) badge.textContent = `${solvedTasks.size}/4`;
+
+            if (slotsEl) {
+                slotsEl.innerHTML = '';
+                TASK_DEFS.forEach((t, idx) => {
+                    const done = solvedTasks.has(t.id);
+                    const slot = document.createElement('div');
+                    slot.className = done
+                        ? 'w-12 h-14 rounded-xl bg-emerald-950/50 border-2 border-emerald-400 flex flex-col items-center justify-center font-mono'
+                        : 'w-12 h-14 rounded-xl bg-stone-900 border-2 border-stone-700 flex flex-col items-center justify-center font-mono opacity-60';
+                    slot.innerHTML = `<span class="text-xl font-extrabold ${done ? 'text-emerald-300' : 'text-stone-500'}">${done ? codeDigits[idx] : '?'}</span><span class="text-[9px] text-stone-400">#${idx + 1}</span>`;
+                    slotsEl.appendChild(slot);
+                });
+            }
+
+            const hasPaper = inventory.some(i => i.id === 'paper');
+            if (paperBox) {
+                if (hasPaper) {
+                    paperBox.className = 'bg-amber-950/45 border border-amber-500/40 rounded-2xl p-3 mb-4 text-xs text-amber-100/90 leading-relaxed italic';
+                    paperBox.textContent = `„A kockából csak az juthat ki, aki minden zárat kinyit: a csavarozott panel után a bronzláda rejti a vaskulcsot, a két kapu között az ezüstkulcs nyitja a kis dobozt, az utolsó zónában pedig egy jelölt falikép árulja el a negyedik számjegyet. Eddigi kód: ${TASK_DEFS.map((t, i) => solvedTasks.has(t.id) ? codeDigits[i] : '_').join(' ')}”`;
+                } else {
+                    paperBox.className = 'bg-stone-800/80 border border-stone-600/70 rounded-2xl p-3 mb-4 text-xs text-stone-300 leading-relaxed italic';
+                    paperBox.textContent = 'A régi megsárgult papír még a bronzládában van elzárva.';
+                }
+            }
+
+            if (listEl) {
+                listEl.innerHTML = '';
+                TASK_DEFS.forEach((t, idx) => {
+                    const done = solvedTasks.has(t.id);
+                    const row = document.createElement('div');
+                    row.className = done
+                        ? 'flex items-start justify-between gap-2 p-2.5 rounded-xl bg-emerald-950/35 border border-emerald-500/35'
+                        : 'flex items-start justify-between gap-2 p-2.5 rounded-xl bg-stone-950/60 border border-stone-700/80';
+                    row.innerHTML = `
+                        <div>
+                            <div class="font-bold ${done ? 'text-emerald-300' : 'text-stone-200'}">${done ? '✅' : '⬜'} ${idx + 1}. ${t.title}</div>
+                            <div class="text-[11px] text-stone-400 mt-0.5">${done ? `Megoldva — ${idx + 1}. számjegy: ${codeDigits[idx]}` : t.hint}</div>
+                        </div>
+                    `;
+                    listEl.appendChild(row);
+                });
+            }
+
+            isModalOpen = true;
+            document.getElementById('notes-modal').classList.remove('hidden');
+        }
+
+        function closeNotesModal() {
+            document.getElementById('notes-modal').classList.add('hidden');
+            // Ha a kódzár nyitva van mögötte, maradjunk modális állapotban
+            const lockOpen = !document.getElementById('lock-modal').classList.contains('hidden');
+            isModalOpen = lockOpen;
+        }
+
+        function formatElapsed(ms) {
+            const totalSec = Math.max(0, Math.floor(ms / 1000));
+            const min = Math.floor(totalSec / 60);
+            const sec = totalSec % 60;
+            return `${min}:${sec < 10 ? '0' : ''}${sec}`;
+        }
+
+        // --- Textúra generálás (külső képek nélkül, Canvas API-val) ---
+        function createStoneTexture(baseColor, lineColor, speckleColor, repeatX = 1, repeatY = 1) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = baseColor;
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Finom kő/vakolat szemcsék a természetes, világos felületért
+            for (let i = 0; i < 650; i++) {
+                const rx = Math.random() * 256;
+                const ry = Math.random() * 256;
+                const r = 1 + Math.random() * 2.5;
+                ctx.fillStyle = speckleColor;
+                ctx.globalAlpha = 0.08 + Math.random() * 0.1;
+                ctx.fillRect(rx, ry, r, r);
+            }
+            ctx.globalAlpha = 1;
+
+            // Finom csempe/falosztás vonalak a jobb térérzékeléshez
+            ctx.strokeStyle = lineColor;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(1.5, 1.5, 253, 253);
+
+            ctx.lineWidth = 1.5;
+            ctx.globalAlpha = 0.45;
+            ctx.beginPath();
+            ctx.moveTo(128, 0); ctx.lineTo(128, 256);
+            ctx.moveTo(0, 128); ctx.lineTo(256, 128);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeatX, repeatY);
+            return tex;
+        }
+
+        function createFloorTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#666666';
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Sakkszerű enyhe tónuskülönbség a padlón
+            ctx.fillStyle = '#575757';
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.fillRect(128, 128, 128, 128);
+
+            // Finom fugák
+            ctx.strokeStyle = '#3a3a3a';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(1.5, 1.5, 253, 253);
+            ctx.beginPath();
+            ctx.moveTo(128, 0); ctx.lineTo(128, 256);
+            ctx.moveTo(0, 128); ctx.lineTo(256, 128);
+            ctx.stroke();
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createWoodTexture() {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#5a5a5a';
+            ctx.fillRect(0, 0, 128, 256);
+            ctx.fillStyle = '#363636';
+            for (let x = 0; x < 128; x += 12) {
+                ctx.globalAlpha = 0.25 + Math.random() * 0.2;
+                ctx.fillRect(x, 0, 4 + Math.random() * 3, 256);
+            }
+            ctx.globalAlpha = 1;
+            return new THREE.CanvasTexture(c);
+        }
+
+        // Szimbólumos előlap textúrák a faliképekhez (szabadulószoba kódokhoz is kiváló)
+        function buildSymbolTextures() {
+            const specs = [
+                { name: 'circle',   bg: '#f8efe0', fg: '#c83e37', accent: '#6d211d' },
+                { name: 'triangle', bg: '#eef3f7', fg: '#2563a6', accent: '#123861' },
+                { name: 'square',   bg: '#f3f6ea', fg: '#397d3b', accent: '#1d461e' },
+                { name: 'diamond',  bg: '#faf1e4', fg: '#c97b16', accent: '#6f4208' },
+                { name: 'cross',    bg: '#f4eef7', fg: '#783a96', accent: '#421e54' },
+                { name: 'star',     bg: '#fbf5e0', fg: '#b8860b', accent: '#694b00' },
+                { name: 'hex',      bg: '#eaf5f3', fg: '#0f766e', accent: '#06413c' },
+                { name: 'crescent', bg: '#edf0fa', fg: '#3730a3', accent: '#1b1757' },
+                { name: 'eye',      bg: '#f8eee8', fg: '#9a3412', accent: '#521a07' },
+                { name: 'spiral',   bg: '#eef4ef', fg: '#166534', accent: '#0b381d' }
+            ];
+
+            symbolTextures = specs.map(s => {
+                const c = document.createElement('canvas');
+                c.width = 256;
+                c.height = 256;
+                const ctx = c.getContext('2d');
+
+                // Pergamen alap + keret
+                ctx.fillStyle = s.bg;
+                ctx.fillRect(0, 0, 256, 256);
+
+                ctx.strokeStyle = '#5c4632';
+                ctx.lineWidth = 14;
+                ctx.strokeRect(7, 7, 242, 242);
+
+                ctx.strokeStyle = s.accent;
+                ctx.globalAlpha = 0.35;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(24, 24, 208, 208);
+                ctx.globalAlpha = 1;
+
+                // Szimbólum rajzolása középre
+                ctx.save();
+                ctx.translate(128, 128);
+                ctx.strokeStyle = s.fg;
+                ctx.fillStyle = s.fg;
+                ctx.lineWidth = 14;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                if (s.name === 'circle') {
+                    ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+                } else if (s.name === 'triangle') {
+                    ctx.beginPath();
+                    ctx.moveTo(0, -58); ctx.lineTo(58, 46); ctx.lineTo(-58, 46); ctx.closePath();
+                    ctx.stroke();
+                    ctx.beginPath(); ctx.arc(0, 16, 10, 0, Math.PI * 2); ctx.fill();
+                } else if (s.name === 'square') {
+                    ctx.strokeRect(-48, -48, 96, 96);
+                    ctx.fillRect(-16, -16, 32, 32);
+                } else if (s.name === 'diamond') {
+                    ctx.beginPath();
+                    ctx.moveTo(0, -60); ctx.lineTo(54, 0); ctx.lineTo(0, 60); ctx.lineTo(-54, 0); ctx.closePath();
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(0, -24); ctx.lineTo(22, 0); ctx.lineTo(0, 24); ctx.lineTo(-22, 0); ctx.closePath();
+                    ctx.fill();
+                } else if (s.name === 'cross') {
+                    ctx.beginPath();
+                    ctx.moveTo(-46, -46); ctx.lineTo(46, 46);
+                    ctx.moveTo(46, -46); ctx.lineTo(-46, 46);
+                    ctx.stroke();
+                    ctx.beginPath(); ctx.arc(0, -52, 8, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(0, 52, 8, 0, Math.PI * 2); ctx.fill();
+                } else if (s.name === 'star') {
+                    ctx.beginPath();
+                    for (let i = 0; i < 10; i++) {
+                        const rad = i % 2 === 0 ? 60 : 25;
+                        const ang = (i * Math.PI) / 5 - Math.PI / 2;
+                        const px = Math.cos(ang) * rad;
+                        const py = Math.sin(ang) * rad;
+                        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (s.name === 'hex') {
+                    ctx.beginPath();
+                    for (let i = 0; i < 6; i++) {
+                        const ang = (i * Math.PI) / 3 - Math.PI / 6;
+                        const px = Math.cos(ang) * 56;
+                        const py = Math.sin(ang) * 56;
+                        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(28, 0); ctx.stroke();
+                } else if (s.name === 'crescent') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 52, 0.4, Math.PI * 2 - 0.4);
+                    ctx.arc(20, 0, 40, Math.PI * 2 - 0.85, 0.85, true);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (s.name === 'eye') {
+                    ctx.beginPath();
+                    ctx.moveTo(-62, 0);
+                    ctx.quadraticCurveTo(0, -52, 62, 0);
+                    ctx.quadraticCurveTo(0, 52, -62, 0);
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+                } else if (s.name === 'spiral') {
+                    ctx.lineWidth = 10;
+                    ctx.beginPath();
+                    for (let t = 0; t < Math.PI * 4.5; t += 0.15) {
+                        const r = 4 + t * 3.8;
+                        const px = Math.cos(t) * r;
+                        const py = Math.sin(t) * r;
+                        if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    }
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // Diszkrét sarokpontok
+                ctx.fillStyle = '#5c4632';
+                [[34, 34], [222, 34], [34, 222], [222, 222]].forEach(([dx, dy]) => {
+                    ctx.beginPath();
+                    ctx.arc(dx, dy, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                return new THREE.CanvasTexture(c);
+            });
+        }
+
+        // Hátlap textúra: kód, legrövidebb út nyíl, vagy üres díszes hátlap
+        function createBackTexture(type, dirInfo, code) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#f0e0cd';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = '#554433';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(5, 5, 246, 246);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            if (type === 'code') {
+                // Kiemelt keret a 4. titkos számjegyhez
+                ctx.strokeStyle = '#991b1b';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(20, 20, 216, 216);
+
+                ctx.fillStyle = '#3b2416';
+                ctx.font = 'bold 24px Inter, Arial, sans-serif';
+                ctx.fillText('4. SZÁMJEGY:', 128, 62);
+
+                ctx.font = 'bold 76px "Courier New", monospace';
+                ctx.fillStyle = '#b91c1c';
+                ctx.fillText(String(code), 128, 134);
+
+                ctx.font = 'bold 20px "Courier New", monospace';
+                ctx.fillStyle = '#554433';
+                ctx.fillText(`_  _  _  ${code}`, 128, 186);
+
+                ctx.font = 'bold 14px Inter, Arial, sans-serif';
+                ctx.fillStyle = '#554433';
+                ctx.fillText('Elmentve a jegyzetbe!', 128, 216);
+            } else if (type === 'arrow' && dirInfo) {
+                ctx.fillStyle = '#333333';
+                ctx.font = 'bold 19px Inter, Arial, sans-serif';
+                ctx.fillText('HELYES ÚTVONAL:', 128, 36);
+
+                ctx.fillStyle = '#046c32';
+                ctx.font = 'bold 34px Inter, Arial, sans-serif';
+                ctx.fillText(dirInfo.label, 128, 74);
+
+                // Vektoros nyíl rajzolása (minden mobilon tűéles)
+                ctx.save();
+                ctx.translate(128, 148);
+                ctx.strokeStyle = '#057a39';
+                ctx.fillStyle = '#057a39';
+                ctx.lineWidth = 14;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                if (dirInfo.kind === 'right' || dirInfo.kind === 'left' || dirInfo.kind === 'up' || dirInfo.kind === 'down') {
+                    let angle = 0;
+                    if (dirInfo.kind === 'right') angle = 0;
+                    else if (dirInfo.kind === 'down') angle = Math.PI / 2;
+                    else if (dirInfo.kind === 'left') angle = Math.PI;
+                    else if (dirInfo.kind === 'up') angle = -Math.PI / 2;
+                    ctx.rotate(angle);
+
+                    ctx.beginPath();
+                    ctx.moveTo(-42, 0);
+                    ctx.lineTo(24, 0);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(46, 0);
+                    ctx.lineTo(12, -26);
+                    ctx.lineTo(12, 26);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (dirInfo.kind === 'back') {
+                    // Visszafordító nyíl, ha a legrövidebb út a hátunk mögött van
+                    ctx.beginPath();
+                    ctx.moveTo(-20, 34);
+                    ctx.lineTo(-20, -10);
+                    ctx.arc(0, -10, 20, Math.PI, 0, false);
+                    ctx.lineTo(20, 16);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(20, 38);
+                    ctx.lineTo(-1, 10);
+                    ctx.lineTo(41, 10);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                ctx.fillStyle = '#444444';
+                ctx.font = 'bold 18px Inter, Arial, sans-serif';
+                ctx.fillText(`(${dirInfo.dist} lépés a kijárat)`, 128, 224);
+            } else {
+                // Üres, enyhén díszített hátlap
+                ctx.strokeStyle = '#c9b399';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(24, 24, 208, 208);
+
+                ctx.fillStyle = '#9c866d';
+                ctx.font = '600 20px Inter, Arial, sans-serif';
+                ctx.fillText('Nincs jelölés', 128, 128);
+            }
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createVentCoverTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#4a4a4a';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = '#252525';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(5, 5, 246, 246);
+
+            // Szellőzőrések
+            for (let y = 52; y <= 176; y += 26) {
+                ctx.fillStyle = '#1e1e1e';
+                ctx.fillRect(40, y, 176, 12);
+                ctx.fillStyle = '#686868';
+                ctx.fillRect(40, y + 12, 176, 3);
+            }
+
+            ctx.fillStyle = '#d4d4d4';
+            ctx.font = 'bold 16px Inter, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('CSAVAROZOTT PANEL', 128, 224);
+
+            // 4 sarokcsavar
+            ctx.fillStyle = '#b5b5b5';
+            [[24, 24], [232, 24], [24, 232], [232, 232]].forEach(([sx, sy]) => {
+                ctx.beginPath();
+                ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#2e2e2e';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(sx - 6, sy);
+                ctx.lineTo(sx + 6, sy);
+                ctx.stroke();
+            });
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createDigitPanelTexture(indexNum, digit, subtitle) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#1c1c1c';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = '#a3a3a3';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(8, 8, 240, 240);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#d4d4d4';
+            ctx.font = 'bold 26px Inter, Arial, sans-serif';
+            ctx.fillText(`${indexNum}. SZÁMJEGY`, 128, 56);
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 104px "Courier New", monospace';
+            ctx.fillText(String(digit), 128, 138);
+
+            ctx.fillStyle = '#a7f3d0';
+            ctx.font = 'bold 16px Inter, Arial, sans-serif';
+            ctx.fillText(subtitle, 128, 214);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createLockBadgeTexture(title, subtitle, accentColor) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#1f1f1f';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = accentColor;
+            ctx.lineWidth = 14;
+            ctx.strokeRect(8, 8, 240, 240);
+
+            // Lakat ikon
+            ctx.strokeStyle = accentColor;
+            ctx.lineWidth = 12;
+            ctx.beginPath();
+            ctx.arc(128, 84, 28, Math.PI, 0);
+            ctx.stroke();
+            ctx.fillStyle = accentColor;
+            ctx.fillRect(88, 84, 80, 62);
+            ctx.fillStyle = '#1f1f1f';
+            ctx.beginPath();
+            ctx.arc(128, 110, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(124, 114, 8, 18);
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#f5f5f5';
+            ctx.font = 'bold 26px Inter, Arial, sans-serif';
+            ctx.fillText(title, 128, 184);
+
+            ctx.fillStyle = accentColor;
+            ctx.font = 'bold 19px Inter, Arial, sans-serif';
+            ctx.fillText(subtitle, 128, 218);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createFloorLabelTexture(text, bgColor, borderColor, textColor) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 12;
+            ctx.strokeRect(10, 10, 236, 236);
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 42px Inter, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 128, 128);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createExitCubeTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 14;
+            ctx.strokeRect(10, 10, 236, 236);
+            ctx.strokeStyle = '#6ee7b7';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(28, 28, 200, 200);
+            ctx.fillStyle = '#ecfdf5';
+            ctx.font = 'bold 44px Inter, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('KIJÁRAT', 128, 114);
+            ctx.fillStyle = '#a7f3d0';
+            ctx.font = 'bold 20px Inter, Arial, sans-serif';
+            ctx.fillText('KÓDZÁR 🔒', 128, 166);
+            return new THREE.CanvasTexture(c);
+        }
+
+        // --- Közös anyagok inicializálása ---
+        function initSharedMaterials() {
+            buildSymbolTextures();
+
+            wallMat = new THREE.MeshStandardMaterial({
+                map: createStoneTexture('#8f8f8f', '#5c5c5c', '#383838'),
+                roughness: 0.88,
+                metalness: 0.02
+            });
+            floorMat = new THREE.MeshStandardMaterial({
+                map: createFloorTexture(),
+                roughness: 0.85,
+                metalness: 0.05
+            });
+            ceilMat = new THREE.MeshStandardMaterial({
+                map: createStoneTexture('#737373', '#4d4d4d', '#2e2e2e'),
+                roughness: 0.92,
+                metalness: 0.0
+            });
+            trimMat = new THREE.MeshStandardMaterial({
+                color: 0x3d3d3d,
+                roughness: 0.78,
+                metalness: 0.08
+            });
+            ladderMat = new THREE.MeshStandardMaterial({
+                map: createWoodTexture(),
+                roughness: 0.7,
+                metalness: 0.05
+            });
+            hitboxMat = new THREE.MeshBasicMaterial({
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+            posterEdgeMat = new THREE.MeshStandardMaterial({
+                color: 0x2f2f2f,
+                roughness: 0.7
+            });
+        }
+
+        // --- 3D Labirintus generálása (Randomizált Prim algoritmus a kiegyensúlyozott járatokért) ---
+        function generateMaze(gridSize) {
+            const allWalls = WALL.RIGHT | WALL.LEFT | WALL.TOP | WALL.BOTTOM | WALL.BACK | WALL.FRONT;
+            maze = [];
+            for (let x = 0; x < gridSize; x++) {
+                maze[x] = [];
+                for (let y = 0; y < gridSize; y++) {
+                    maze[x][y] = [];
+                    for (let z = 0; z < gridSize; z++) {
+                        maze[x][y][z] = { walls: allWalls, visited: false };
+                    }
+                }
+            }
+
+            const dirs = [
+                { dx: 1, dy: 0, dz: 0, wall: WALL.RIGHT, opp: WALL.LEFT },
+                { dx: -1, dy: 0, dz: 0, wall: WALL.LEFT, opp: WALL.RIGHT },
+                { dx: 0, dy: 1, dz: 0, wall: WALL.TOP, opp: WALL.BOTTOM },
+                { dx: 0, dy: -1, dz: 0, wall: WALL.BOTTOM, opp: WALL.TOP },
+                { dx: 0, dy: 0, dz: 1, wall: WALL.BACK, opp: WALL.FRONT },
+                { dx: 0, dy: 0, dz: -1, wall: WALL.FRONT, opp: WALL.BACK }
+            ];
+
+            const frontier = [];
+            function addFrontier(cx, cy, cz) {
+                maze[cx][cy][cz].visited = true;
+                for (const d of dirs) {
+                    const nx = cx + d.dx, ny = cy + d.dy, nz = cz + d.dz;
+                    if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize && nz >= 0 && nz < gridSize) {
+                        if (!maze[nx][ny][nz].visited) {
+                            frontier.push({ cx, cy, cz, nx, ny, nz, d });
+                        }
+                    }
+                }
+            }
+
+            addFrontier(0, 0, 0);
+
+            while (frontier.length > 0) {
+                const idx = Math.floor(Math.random() * frontier.length);
+                const edge = frontier.splice(idx, 1)[0];
+                if (!maze[edge.nx][edge.ny][edge.nz].visited) {
+                    // Kétoldali fal megnyitása
+                    maze[edge.cx][edge.cy][edge.cz].walls &= ~edge.d.wall;
+                    maze[edge.nx][edge.ny][edge.nz].walls &= ~edge.d.opp;
+                    addFrontier(edge.nx, edge.ny, edge.nz);
+                }
+            }
+        }
+
+        // --- Legrövidebb helyes út kiszámítása visszafelé BFS-sel a kijárattól ---
+        function calculatePathToExit() {
+            exitPathDir = {};
+            exitPathDist = {};
+
+            const q = [];
+            const visited = new Set();
+            const exitNode = { x: SIZE - 1, y: SIZE - 1, z: SIZE - 1 };
+            const exitKey = `${exitNode.x},${exitNode.y},${exitNode.z}`;
+
+            q.push(exitNode);
+            visited.add(exitKey);
+            exitPathDist[exitKey] = 0;
+
+            const neighbors = [
+                { dx: 1, dy: 0, dz: 0, wall: WALL.RIGHT, opp: WALL.LEFT },
+                { dx: -1, dy: 0, dz: 0, wall: WALL.LEFT, opp: WALL.RIGHT },
+                { dx: 0, dy: 1, dz: 0, wall: WALL.TOP, opp: WALL.BOTTOM },
+                { dx: 0, dy: -1, dz: 0, wall: WALL.BOTTOM, opp: WALL.TOP },
+                { dx: 0, dy: 0, dz: 1, wall: WALL.BACK, opp: WALL.FRONT },
+                { dx: 0, dy: 0, dz: -1, wall: WALL.FRONT, opp: WALL.BACK }
+            ];
+
+            while (q.length > 0) {
+                const curr = q.shift();
+                const cx = curr.x, cy = curr.y, cz = curr.z;
+                const currKey = `${cx},${cy},${cz}`;
+                const c = maze[cx][cy][cz];
+
+                for (const n of neighbors) {
+                    if (!(c.walls & n.wall)) {
+                        const nx = cx + n.dx, ny = cy + n.dy, nz = cz + n.dz;
+                        if (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE && nz >= 0 && nz < SIZE) {
+                            if (!(maze[nx][ny][nz].walls & n.opp)) {
+                                const key = `${nx},${ny},${nz}`;
+                                if (!visited.has(key)) {
+                                    visited.add(key);
+                                    // A legrövidebb helyes út következő lépése: (nx,ny,nz) -> (cx,cy,cz)
+                                    exitPathDir[key] = { dx: -n.dx, dy: -n.dy, dz: -n.dz };
+                                    exitPathDist[key] = exitPathDist[currKey] + 1;
+                                    q.push({ x: nx, y: ny, z: nz });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // A legrövidebb út világtáj-lépésének átalakítása a poszter nézőpontjához képest
+        function getRelativeDirInfo(spot, dir, dist) {
+            if (!dir) return null;
+            const ry = spot.ry;
+            // A játékos szemben áll a poszterrel:
+            //   poszter lokális +X = játékos jobb keze
+            //   poszter lokális +Y = felfelé
+            //   poszter lokális +Z = játékos háta mögé
+            if (dir.dy === 1) return { label: 'FEL', kind: 'up', dist };
+            if (dir.dy === -1) return { label: 'LE', kind: 'down', dist };
+
+            const rightDot = dir.dx * Math.cos(ry) - dir.dz * Math.sin(ry);
+            const backDot = dir.dx * Math.sin(ry) + dir.dz * Math.cos(ry);
+
+            if (rightDot > 0.5) return { label: 'JOBBRA', kind: 'right', dist };
+            if (rightDot < -0.5) return { label: 'BALRA', kind: 'left', dist };
+            if (backDot > 0.5) return { label: 'MÖGÖTTED', kind: 'back', dist };
+            return null;
+        }
+
+        // Szigorú ellenőrzés: két cella csak akkor átjárható, ha közvetlen szomszédok, mindkét oldal nyitott és nincs rajta zárt ajtó
+        function getLockedDoorBetween(ax, ay, az, bx, by, bz) {
+            for (const d of lockedDoors) {
+                if (d.unlocked) continue;
+                const matchForward = (d.a.x === ax && d.a.y === ay && d.a.z === az && d.b.x === bx && d.b.y === by && d.b.z === bz);
+                const matchReverse = (d.b.x === ax && d.b.y === ay && d.b.z === az && d.a.x === bx && d.a.y === by && d.a.z === bz);
+                if (matchForward || matchReverse) return d;
+            }
+            return null;
+        }
+
+        function canPassBetween(ax, ay, az, bx, by, bz) {
+            if (ax < 0 || ax >= SIZE || ay < 0 || ay >= SIZE || az < 0 || az >= SIZE) return false;
+            if (bx < 0 || bx >= SIZE || by < 0 || by >= SIZE || bz < 0 || bz >= SIZE) return false;
+
+            const dx = bx - ax;
+            const dy = by - ay;
+            const dz = bz - az;
+            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) !== 1) return false;
+
+            if (getLockedDoorBetween(ax, ay, az, bx, by, bz)) return false;
+
+            const fromCell = maze[ax][ay][az];
+            const toCell = maze[bx][by][bz];
+
+            if (dx === 1)  return !(fromCell.walls & WALL.RIGHT)  && !(toCell.walls & WALL.LEFT);
+            if (dx === -1) return !(fromCell.walls & WALL.LEFT)   && !(toCell.walls & WALL.RIGHT);
+            if (dy === 1)  return !(fromCell.walls & WALL.TOP)    && !(toCell.walls & WALL.BOTTOM);
+            if (dy === -1) return !(fromCell.walls & WALL.BOTTOM) && !(toCell.walls & WALL.TOP);
+            if (dz === 1)  return !(fromCell.walls & WALL.BACK)   && !(toCell.walls & WALL.FRONT);
+            if (dz === -1) return !(fromCell.walls & WALL.FRONT)  && !(toCell.walls & WALL.BACK);
+            return false;
+        }
+
+        // A kezdőszobától (0,0,0) a kijáratig vezető legrövidebb útvonal cellái
+        function findMainPath() {
+            const path = [];
+            let cx = 0, cy = 0, cz = 0;
+            let guard = 0;
+            while (guard++ < SIZE * SIZE * SIZE) {
+                path.push({ x: cx, y: cy, z: cz });
+                if (cx === SIZE - 1 && cy === SIZE - 1 && cz === SIZE - 1) break;
+                const step = exitPathDir[`${cx},${cy},${cz}`];
+                if (!step) break;
+                cx += step.dx; cy += step.dy; cz += step.dz;
+            }
+            return path;
+        }
+
+        function getMainSolutionPathKeys() {
+            return new Set(mainPathCells.map(c => `${c.x},${c.y},${c.z}`));
+        }
+
+        // Két zárt ajtó elhelyezése a fő útvonalon és a labirintus 3 biztosan bejárható zónára osztása
+        function setupEscapeLayout() {
+            mainPathCells = findMainPath();
+            const len = mainPathCells.length;
+
+            // Előnyben részesítjük a vízszintes ajtókat a látványos rácsos átjárókhoz
+            function pickBestEdge(idealIdx, minIdx, maxIdx) {
+                const clamped = Math.max(minIdx, Math.min(maxIdx, idealIdx));
+                const offsets = [0, -1, 1, -2, 2];
+                for (const off of offsets) {
+                    const idx = clamped + off;
+                    if (idx < minIdx || idx > maxIdx) continue;
+                    const a = mainPathCells[idx];
+                    const b = mainPathCells[idx + 1];
+                    if (a && b && a.y === b.y) return { idx, a, b };
+                }
+                return { idx: clamped, a: mainPathCells[clamped], b: mainPathCells[clamped + 1] };
+            }
+
+            const e1 = pickBestEdge(Math.floor((len - 1) * 0.34), 1, Math.max(1, len - 4));
+            const e2 = pickBestEdge(Math.floor((len - 1) * 0.70), Math.min(len - 2, e1.idx + 2), len - 2);
+
+            doorEdgeDefs = [
+                {
+                    id: 'door_iron',
+                    a: e1.a,
+                    b: e1.b,
+                    reqKey: 'iron_key',
+                    title: 'ZÁRT VASAJTÓ',
+                    keyLabel: 'Vaskulcs szükséges',
+                    accent: '#b8b8b8'
+                },
+                {
+                    id: 'door_master',
+                    a: e2.a,
+                    b: e2.b,
+                    reqKey: 'master_key',
+                    title: 'FŐKAPU',
+                    keyLabel: 'Arany főkulcs szükséges',
+                    accent: '#d4a017'
+                }
+            ];
+
+            // Zónák szétválasztása BFS-sel úgy, hogy a két zárt ajtónál megállunk
+            const blockedKey = (p, q) =>
+                (p.x === e1.a.x && p.y === e1.a.y && p.z === e1.a.z && q.x === e1.b.x && q.y === e1.b.y && q.z === e1.b.z) ||
+                (p.x === e1.b.x && p.y === e1.b.y && p.z === e1.b.z && q.x === e1.a.x && q.y === e1.a.y && q.z === e1.a.z) ||
+                (p.x === e2.a.x && p.y === e2.a.y && p.z === e2.a.z && q.x === e2.b.x && q.y === e2.b.y && q.z === e2.b.z) ||
+                (p.x === e2.b.x && p.y === e2.b.y && p.z === e2.b.z && q.x === e2.a.x && q.y === e2.a.y && q.z === e2.a.z);
+
+            const dirs = [
+                { dx: 1, dy: 0, dz: 0, wall: WALL.RIGHT, opp: WALL.LEFT },
+                { dx: -1, dy: 0, dz: 0, wall: WALL.LEFT, opp: WALL.RIGHT },
+                { dx: 0, dy: 1, dz: 0, wall: WALL.TOP, opp: WALL.BOTTOM },
+                { dx: 0, dy: -1, dz: 0, wall: WALL.BOTTOM, opp: WALL.TOP },
+                { dx: 0, dy: 0, dz: 1, wall: WALL.BACK, opp: WALL.FRONT },
+                { dx: 0, dy: 0, dz: -1, wall: WALL.FRONT, opp: WALL.BACK }
+            ];
+
+            function floodZone(seed) {
+                const list = [];
+                const seen = new Set();
+                const q = [seed];
+                seen.add(`${seed.x},${seed.y},${seed.z}`);
+                while (q.length > 0) {
+                    const curr = q.shift();
+                    list.push(curr);
+                    const cell = maze[curr.x][curr.y][curr.z];
+                    for (const d of dirs) {
+                        if (cell.walls & d.wall) continue;
+                        const nxt = { x: curr.x + d.dx, y: curr.y + d.dy, z: curr.z + d.dz };
+                        if (nxt.x < 0 || nxt.x >= SIZE || nxt.y < 0 || nxt.y >= SIZE || nxt.z < 0 || nxt.z >= SIZE) continue;
+                        if (maze[nxt.x][nxt.y][nxt.z].walls & d.opp) continue;
+                        if (blockedKey(curr, nxt)) continue;
+                        const k = `${nxt.x},${nxt.y},${nxt.z}`;
+                        if (!seen.has(k)) {
+                            seen.add(k);
+                            q.push(nxt);
+                        }
+                    }
+                }
+                return list;
+            }
+
+            zoneCells = {
+                1: floodZone({ x: 0, y: 0, z: 0 }),
+                2: floodZone(e1.b),
+                3: floodZone(e2.b)
+            };
+            cellZoneMap = {};
+            [1, 2, 3].forEach(zNum => {
+                zoneCells[zNum].forEach(c => {
+                    cellZoneMap[`${c.x},${c.y},${c.z}`] = zNum;
+                });
+            });
+        }
+
+        // --- 3D Gyűjthető tárgy modellek ---
+        function createItemMesh(itemDef) {
+            const group = new THREE.Group();
+            const addPart = (mesh) => {
+                mesh.userData = { type: 'item', itemData: itemDef, rootGroup: group };
+                group.add(mesh);
+                interactables.push(mesh);
+                return mesh;
+            };
+
+            if (itemDef.id === 'screwdriver') {
+                // Csavarhúzó: piros markolat + fém szár
+                const handle = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.16, 0.14, 0.72, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x7a3434, roughness: 0.45 })
+                );
+                handle.position.y = -0.3;
+                const shaft = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.045, 0.045, 0.85, 8),
+                    new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.8, roughness: 0.2 })
+                );
+                shaft.position.y = 0.46;
+                const tip = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.11, 0.14, 0.03),
+                    new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.85, roughness: 0.2 })
+                );
+                tip.position.y = 0.92;
+                addPart(handle); addPart(shaft); addPart(tip);
+                group.rotation.z = Math.PI / 5;
+            } else if (itemDef.id === 'bronze_key' || itemDef.id === 'iron_key' || itemDef.id === 'silver_key' || itemDef.id === 'master_key') {
+                const keyColors = {
+                    bronze_key: 0x9b6b3e,
+                    iron_key:   0x9ca3af,
+                    silver_key: 0xe5e7eb,
+                    master_key: 0xd4a017
+                };
+                const keyMat = new THREE.MeshStandardMaterial({
+                    color: keyColors[itemDef.id],
+                    metalness: 0.85,
+                    roughness: 0.22
+                });
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.065, 10, 20), keyMat);
+                ring.position.y = 0.44;
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.84, 8), keyMat);
+                stem.position.y = -0.18;
+                const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.06), keyMat);
+                tooth1.position.set(0.13, -0.45, 0);
+                const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.06), keyMat);
+                tooth2.position.set(0.10, -0.32, 0);
+                addPart(ring); addPart(stem); addPart(tooth1); addPart(tooth2);
+            }
+
+            // Nagyobb láthatatlan érintési hitbox a könnyű mobilos felvételhez
+            const touchSphere = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 10), hitboxMat);
+            addPart(touchSphere);
+
+            // Diszkrét kiemelő gyűrű a tárgy alatt
+            const glowRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.45, 0.65, 24),
+                new THREE.MeshBasicMaterial({ color: 0xd4d4d4, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+            );
+            glowRing.rotation.x = -Math.PI / 2;
+            glowRing.position.y = -1.2;
+            group.add(glowRing);
+
+            return group;
+        }
+
+        // --- 3D Zárt rácsos ajtó / csapóajtó létrehozása ---
+        function buildLockedDoorMesh(def) {
+            const dx = def.b.x - def.a.x;
+            const dy = def.b.y - def.a.y;
+            const dz = def.b.z - def.a.z;
+            const mx = (def.a.x + def.b.x) * 0.5 * CELL_SIZE;
+            const my = (def.a.y + def.b.y) * 0.5 * CELL_SIZE;
+            const mz = (def.a.z + def.b.z) * 0.5 * CELL_SIZE;
+            const half = CELL_SIZE / 2;
+
+            const doorGroup = new THREE.Group();
+            doorGroup.position.set(mx, my, mz);
+            const metalMat = new THREE.MeshStandardMaterial({
+                color: def.reqKey === 'master_key' ? 0x6b5a34 : 0x424242,
+                metalness: 0.75,
+                roughness: 0.35
+            });
+            const badgeTex = createLockBadgeTexture(def.title, def.keyLabel, def.accent);
+            const badgeMat = new THREE.MeshStandardMaterial({
+                map: badgeTex,
+                roughness: 0.55,
+                transparent: true,
+                opacity: 1
+            });
+
+            const doorObj = {
+                ...def,
+                unlocked: false,
+                isVertical: dy !== 0,
+                barsGroup: null,
+                badges: [],
+                meshList: [],
+                animStart: 0
+            };
+
+            const regMesh = (m) => {
+                m.userData = { type: 'locked_door', doorObj };
+                interactables.push(m);
+                doorObj.meshList.push(m);
+                return m;
+            };
+
+            if (dy === 0) {
+                // Vízszintes rácsos átjáró (felfelé visszahúzódó kapu)
+                if (dx !== 0) doorGroup.rotation.y = Math.PI / 2;
+
+                const frameSideGeo = new THREE.BoxGeometry(0.45, CELL_SIZE, 0.52);
+                const leftFrame = new THREE.Mesh(frameSideGeo, metalMat);
+                leftFrame.position.set(-half + 0.22, 0, 0);
+                const rightFrame = new THREE.Mesh(frameSideGeo, metalMat);
+                rightFrame.position.set(half - 0.22, 0, 0);
+                const topFrame = new THREE.Mesh(new THREE.BoxGeometry(CELL_SIZE, 0.55, 0.58), metalMat);
+                topFrame.position.set(0, half - 0.25, 0);
+                doorGroup.add(leftFrame, rightFrame, topFrame);
+
+                const barsGroup = new THREE.Group();
+                barsGroup.position.set(0, half - 0.25, 0);
+                const barGeo = new THREE.CylinderGeometry(0.11, 0.11, CELL_SIZE - 0.4, 8);
+                for (let x = -4.0; x <= 4.0; x += 1.0) {
+                    const bar = new THREE.Mesh(barGeo, metalMat);
+                    bar.position.set(x, -(CELL_SIZE - 0.4) / 2, 0);
+                    barsGroup.add(regMesh(bar));
+                }
+                const crossGeo = new THREE.BoxGeometry(CELL_SIZE - 0.4, 0.26, 0.26);
+                [-2.4, -5.0, -7.6].forEach(yy => {
+                    const cross = new THREE.Mesh(crossGeo, metalMat);
+                    cross.position.set(0, yy, 0);
+                    barsGroup.add(regMesh(cross));
+                });
+                doorGroup.add(barsGroup);
+                doorObj.barsGroup = barsGroup;
+
+                const badgeGeo = new THREE.PlaneGeometry(2.1, 2.1);
+                const bFront = new THREE.Mesh(badgeGeo, badgeMat);
+                bFront.position.set(0, -0.3, 0.24);
+                const bBack = new THREE.Mesh(badgeGeo, badgeMat);
+                bBack.position.set(0, -0.3, -0.24);
+                bBack.rotation.y = Math.PI;
+                doorGroup.add(regMesh(bFront), regMesh(bBack));
+                doorObj.badges.push(bFront, bBack);
+
+                // Teljes ajtónyílást lefedő blokkoló hitbox
+                const hit = new THREE.Mesh(new THREE.BoxGeometry(CELL_SIZE - 0.1, CELL_SIZE - 0.1, 0.72), hitboxMat);
+                doorGroup.add(regMesh(hit));
+            } else {
+                // Függőleges létranyílásra szerelt rácsos csapóajtó
+                const barsGroup = new THREE.Group();
+                barsGroup.position.set(-2.05, 0, 0);
+                const barGeo = new THREE.CylinderGeometry(0.09, 0.09, 4.1, 8);
+                for (let z = -1.8; z <= 1.8; z += 0.6) {
+                    const bar = new THREE.Mesh(barGeo, metalMat);
+                    bar.rotation.z = Math.PI / 2;
+                    bar.position.set(2.05, 0, z);
+                    barsGroup.add(regMesh(bar));
+                }
+                const cross = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 4.1), metalMat);
+                cross.position.set(2.05, 0, 0);
+                barsGroup.add(regMesh(cross));
+                doorGroup.add(barsGroup);
+                doorObj.barsGroup = barsGroup;
+
+                const badgeGeo = new THREE.PlaneGeometry(1.9, 1.9);
+                const bTop = new THREE.Mesh(badgeGeo, badgeMat);
+                bTop.position.set(0, 0.2, 0);
+                bTop.rotation.x = -Math.PI / 2;
+                const bBot = new THREE.Mesh(badgeGeo, badgeMat);
+                bBot.position.set(0, -0.2, 0);
+                bBot.rotation.x = Math.PI / 2;
+                doorGroup.add(regMesh(bTop), regMesh(bBot));
+                doorObj.badges.push(bTop, bBot);
+
+                const hit = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.68, 4.2), hitboxMat);
+                doorGroup.add(regMesh(hit));
+            }
+
+            worldGroup.add(doorGroup);
+            lockedDoors.push(doorObj);
+        }
+
+        // --- 3D Zárt láda / kis doboz létrehozása ---
+        function buildLockedChestMesh(def, cell, offX, offZ) {
+            const chestGroup = new THREE.Group();
+            const floorY = cell.y * CELL_SIZE - CELL_SIZE / 2;
+            chestGroup.position.set(cell.x * CELL_SIZE + offX, floorY, cell.z * CELL_SIZE + offZ);
+            chestGroup.rotation.y = Math.atan2(-offX, -offZ);
+
+            const isBronze = def.id === 'chest_bronze';
+            const bodyMat = new THREE.MeshStandardMaterial({ color: isBronze ? 0x4b3b2c : 0x3b4046, roughness: 0.72, metalness: 0.1 });
+            const trimM = new THREE.MeshStandardMaterial({ color: isBronze ? 0x8a643b : 0x9ca3af, roughness: 0.35, metalness: 0.75 });
+
+            const chestObj = {
+                ...def,
+                unlocked: false,
+                lidPivot: null,
+                prizeMesh: null,
+                animStart: 0
+            };
+
+            const reg = (m) => {
+                m.userData = { type: 'locked_chest', chestObj };
+                interactables.push(m);
+                return m;
+            };
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 1.3), bodyMat);
+            body.position.y = 0.55;
+            chestGroup.add(reg(body));
+
+            // Fém pántok a ládán
+            [-0.78, 0.78].forEach(sx => {
+                const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.12, 1.34), trimM);
+                band.position.set(sx, 0.56, 0);
+                chestGroup.add(reg(band));
+            });
+
+            // Nyíló fedél
+            const lidPivot = new THREE.Group();
+            lidPivot.position.set(0, 1.1, -0.65);
+            const lid = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.4, 1.34), bodyMat);
+            lid.position.set(0, 0.2, 0.65);
+            lidPivot.add(reg(lid));
+            [-0.78, 0.78].forEach(sx => {
+                const lBand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.43, 1.38), trimM);
+                lBand.position.set(sx, 0.2, 0.65);
+                lidPivot.add(reg(lBand));
+            });
+            chestGroup.add(lidPivot);
+            chestObj.lidPivot = lidPivot;
+
+            // Elülső zárlemez
+            const lockPlate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.1), trimM);
+            lockPlate.position.set(0, 0.96, 0.68);
+            chestGroup.add(reg(lockPlate));
+
+            // Kinyitáskor kiemelkedő kódszámjegy kártya
+            const prizeMat = new THREE.MeshBasicMaterial({
+                map: createDigitPanelTexture(def.digitIdx + 1, codeDigits[def.digitIdx], 'Elmentve a jegyzetbe!'),
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0
+            });
+            const prizeMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), prizeMat);
+            prizeMesh.position.set(0, 0.9, 0);
+            chestGroup.add(prizeMesh);
+            chestObj.prizeMesh = prizeMesh;
+
+            // Érintőbarát láthatatlan hitbox
+            const hit = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.85, 1.85), hitboxMat);
+            hit.position.y = 0.9;
+            chestGroup.add(reg(hit));
+
+            // Diszkrét alapgyűrű
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(1.1, 1.3, 28),
+                new THREE.MeshBasicMaterial({ color: isBronze ? 0xa37c52 : 0xb8c0c8, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.04;
+            chestGroup.add(ring);
+
+            worldGroup.add(chestGroup);
+            lockedChests.push(chestObj);
+        }
+
+        // --- Csavarozott fali panel (csavarhúzóval nyitható) ---
+        function buildVentPanelMesh(spot) {
+            const normalX = Math.sin(spot.ry);
+            const normalZ = Math.cos(spot.ry);
+            const group = new THREE.Group();
+            group.position.set(spot.x + normalX * 0.08, spot.y + EYE_OFFSET, spot.z + normalZ * 0.08);
+            group.rotation.y = spot.ry;
+
+            const ventObj = {
+                id: 'vent_panel',
+                reqKey: 'screwdriver',
+                taskId: 'task1',
+                rewardItemId: 'bronze_key',
+                digitIdx: 0,
+                unlocked: false,
+                coverPlate: null,
+                animStart: 0
+            };
+
+            const reg = (m) => {
+                m.userData = { type: 'vent_panel', ventObj };
+                interactables.push(m);
+                return m;
+            };
+
+            // Hátsó mélyedés a feltáruló 1. számjeggyel (a keret elé helyezve, hogy látható legyen)
+            const backPlane = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.45, 2.45),
+                new THREE.MeshBasicMaterial({
+                    map: createDigitPanelTexture(1, codeDigits[0], 'Találtál: Bronzkulcs 🗝️')
+                })
+            );
+            backPlane.position.z = 0.08;
+            group.add(reg(backPlane));
+
+            // Külső keret
+            const frame = new THREE.Mesh(
+                new THREE.BoxGeometry(2.65, 2.65, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.65, metalness: 0.45 })
+            );
+            frame.position.z = 0.0;
+            group.add(reg(frame));
+
+            // Levehető csavarozott fedlap
+            const coverPlate = new THREE.Mesh(
+                new THREE.BoxGeometry(2.45, 2.45, 0.12),
+                new THREE.MeshStandardMaterial({
+                    map: createVentCoverTexture(),
+                    roughness: 0.52,
+                    metalness: 0.45
+                })
+            );
+            coverPlate.position.z = 0.16;
+            group.add(reg(coverPlate));
+            ventObj.coverPlate = coverPlate;
+
+            worldGroup.add(group);
+            ventPanels.push(ventObj);
+        }
+
+        // --- A 3D labirintus teljes felépítése ---
+        function clearWorld() {
+            // Időzítők törlése
+            posterTimers.forEach(t => clearTimeout(t));
+            posterTimers = [];
+
+            interactables = [];
+            wallMeshes = [];
+            animatedItems = [];
+            animatedDoors = [];
+            animatedChests = [];
+            animatedVents = [];
+            lockedDoors = [];
+            lockedChests = [];
+            ventPanels = [];
+            posterEntries = [];
+            posterSpots = [];
+            exitCube = null;
+            exitPulseHalo = null;
+
+            if (worldGroup) {
+                worldGroup.traverse(obj => {
+                    if (obj.geometry) obj.geometry.dispose();
+                    if (obj.material) {
+                        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                        mats.forEach(m => {
+                            // Csak az egyedi poszter/felirat textúrákat szabadítjuk fel
+                            if (m !== wallMat && m !== floorMat && m !== ceilMat && m !== trimMat && m !== ladderMat && m !== hitboxMat && m !== posterEdgeMat) {
+                                if (m.map && !symbolTextures.includes(m.map)) {
+                                    m.map.dispose();
+                                }
+                                m.dispose();
+                            }
+                        });
+                    }
+                });
+                scene.remove(worldGroup);
+            }
+
+            worldGroup = new THREE.Group();
+            scene.add(worldGroup);
+        }
+
+        function buildWorld() {
+            clearWorld();
+
+            const planeGeo = new THREE.PlaneGeometry(CELL_SIZE, CELL_SIZE);
+            const doorwayGeo = new THREE.PlaneGeometry(CELL_SIZE - 0.5, CELL_SIZE - 0.5);
+            const half = CELL_SIZE / 2;
+
+            function addSolidPlane(x, y, z, rx, ry, rz, material, isPosterWall = false, cx = 0, cy = 0, cz = 0) {
+                const mesh = new THREE.Mesh(planeGeo, material);
+                mesh.position.set(x, y, z);
+                mesh.rotation.set(rx, ry, rz);
+                worldGroup.add(mesh);
+                wallMeshes.push(mesh);
+
+                if (isPosterWall) {
+                    posterSpots.push({ x, y, z, rx, ry, rz, cx, cy, cz, zone: cellZoneMap[`${cx},${cy},${cz}`] || 1 });
+                }
+            }
+
+            function addHolePlane(x, y, z, material, isFloor) {
+                // 4 tömör födémsáv a pontosan 4x4-es középső nyílás körül
+                const parts = [
+                    { w: 10, h: 3, px: 0,    pz: -3.5 },
+                    { w: 10, h: 3, px: 0,    pz: 3.5 },
+                    { w: 3,  h: 4, px: -3.5, pz: 0 },
+                    { w: 3,  h: 4, px: 3.5,  pz: 0 }
+                ];
+                parts.forEach(p => {
+                    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), material);
+                    mesh.position.set(x + p.px, y, z + p.pz);
+                    mesh.rotation.x = isFloor ? -Math.PI / 2 : Math.PI / 2;
+                    worldGroup.add(mesh);
+                    // A födémsávok is blokkolják az átkattintást
+                    wallMeshes.push(mesh);
+                });
+            }
+
+            function addDoorwayTrigger(px, py, pz, ry, cx, cy, cz, tx, ty, tz) {
+                const trig = new THREE.Mesh(doorwayGeo, hitboxMat);
+                trig.position.set(px, py, pz);
+                trig.rotation.y = ry;
+                trig.userData = { type: 'passage', cx, cy, cz, tx, ty, tz };
+                worldGroup.add(trig);
+                interactables.push(trig);
+            }
+
+            function addLadder(px, py, pz, cx, cy, cz, hasTopGrabRail) {
+                // A 4x4-es nyílás szélén belül (z ∈ [-2, +2])
+                const ladderZ = pz - 1.85;
+                const railGeo = new THREE.BoxGeometry(0.2, CELL_SIZE, 0.2);
+                const stepGeo = new THREE.BoxGeometry(2, 0.12, 0.14);
+                const dataUp = { type: 'passage', cx, cy, cz, tx: cx, ty: cy + 1, tz: cz, isLadder: true };
+
+                const rail1 = new THREE.Mesh(railGeo, ladderMat);
+                rail1.position.set(px - 1, py, ladderZ);
+                rail1.userData = dataUp;
+                worldGroup.add(rail1);
+                interactables.push(rail1);
+
+                const rail2 = new THREE.Mesh(railGeo, ladderMat);
+                rail2.position.set(px + 1, py, ladderZ);
+                rail2.userData = dataUp;
+                worldGroup.add(rail2);
+                interactables.push(rail2);
+
+                for (let i = -4.2; i <= 4.2; i += 1.4) {
+                    const step = new THREE.Mesh(stepGeo, ladderMat);
+                    step.position.set(px, py + i, ladderZ);
+                    step.userData = dataUp;
+                    worldGroup.add(step);
+                    interactables.push(step);
+                }
+
+                // Rövid kapaszkodó csonk a felső szobában, ha ott már tömör a plafon
+                if (hasTopGrabRail) {
+                    const grabGeo = new THREE.BoxGeometry(0.2, 0.9, 0.2);
+                    const dataDown = { type: 'passage', cx, cy: cy + 1, cz, tx: cx, ty: cy, tz: cz, isLadder: true };
+
+                    const g1 = new THREE.Mesh(grabGeo, ladderMat);
+                    g1.position.set(px - 1, py + half + 0.45, ladderZ);
+                    g1.userData = dataDown;
+                    worldGroup.add(g1);
+                    interactables.push(g1);
+
+                    const g2 = new THREE.Mesh(grabGeo, ladderMat);
+                    g2.position.set(px + 1, py + half + 0.45, ladderZ);
+                    g2.userData = dataDown;
+                    worldGroup.add(g2);
+                    interactables.push(g2);
+
+                    const gStep = new THREE.Mesh(stepGeo, ladderMat);
+                    gStep.position.set(px, py + half + 0.72, ladderZ);
+                    gStep.userData = dataDown;
+                    worldGroup.add(gStep);
+                    interactables.push(gStep);
+                }
+            }
+
+            // Sarokoszlopok a jobb térbeli kontraszthoz
+            const pillarGeo = new THREE.BoxGeometry(0.32, CELL_SIZE, 0.32);
+
+            for (let x = 0; x < SIZE; x++) {
+                for (let y = 0; y < SIZE; y++) {
+                    for (let z = 0; z < SIZE; z++) {
+                        const c = maze[x][y][z];
+                        const px = x * CELL_SIZE;
+                        const py = y * CELL_SIZE;
+                        const pz = z * CELL_SIZE;
+
+                        // Jobb fal (+X)
+                        if (c.walls & WALL.RIGHT) {
+                            addSolidPlane(px + half, py, pz, 0, -Math.PI / 2, 0, wallMat, true, x, y, z);
+                        } else if (x + 1 < SIZE && !(maze[x + 1][y][z].walls & WALL.LEFT)) {
+                            addDoorwayTrigger(px + half - 0.14, py, pz, -Math.PI / 2, x, y, z, x + 1, y, z);
+                        }
+
+                        // Bal fal (-X)
+                        if (c.walls & WALL.LEFT) {
+                            addSolidPlane(px - half, py, pz, 0, Math.PI / 2, 0, wallMat, true, x, y, z);
+                        } else if (x - 1 >= 0 && !(maze[x - 1][y][z].walls & WALL.RIGHT)) {
+                            addDoorwayTrigger(px - half + 0.14, py, pz, Math.PI / 2, x, y, z, x - 1, y, z);
+                        }
+
+                        // Hátsó fal (+Z)
+                        if (c.walls & WALL.BACK) {
+                            addSolidPlane(px, py, pz + half, 0, Math.PI, 0, wallMat, true, x, y, z);
+                        } else if (z + 1 < SIZE && !(maze[x][y][z + 1].walls & WALL.FRONT)) {
+                            addDoorwayTrigger(px, py, pz + half - 0.14, Math.PI, x, y, z, x, y, z + 1);
+                        }
+
+                        // Elülső fal (-Z)
+                        if (c.walls & WALL.FRONT) {
+                            addSolidPlane(px, py, pz - half, 0, 0, 0, wallMat, true, x, y, z);
+                        } else if (z - 1 >= 0 && !(maze[x][y][z - 1].walls & WALL.BACK)) {
+                            addDoorwayTrigger(px, py, pz - half + 0.14, 0, x, y, z, x, y, z - 1);
+                        }
+
+                        // Plafon (+Y)
+                        if (c.walls & WALL.TOP) {
+                            addSolidPlane(px, py + half, pz, Math.PI / 2, 0, 0, ceilMat, false);
+                        } else if (y + 1 < SIZE && !(maze[x][y + 1][z].walls & WALL.BOTTOM)) {
+                            addHolePlane(px, py + half, pz, ceilMat, false);
+                            const upperHasSolidCeil = Boolean(maze[x][y + 1][z].walls & WALL.TOP);
+                            addLadder(px, py, pz, x, y, z, upperHasSolidCeil);
+
+                            const trigUp = new THREE.Mesh(new THREE.BoxGeometry(4, 0.25, 4), hitboxMat);
+                            trigUp.position.set(px, py + half - 0.08, pz);
+                            trigUp.userData = { type: 'passage', cx: x, cy: y, cz: z, tx: x, ty: y + 1, tz: z, isLadder: true };
+                            worldGroup.add(trigUp);
+                            interactables.push(trigUp);
+                        } else {
+                            // Biztonsági zárás, ha mégsem lenne párja a nyílásnak
+                            addSolidPlane(px, py + half, pz, Math.PI / 2, 0, 0, ceilMat, false);
+                        }
+
+                        // Padló (-Y)
+                        if (c.walls & WALL.BOTTOM) {
+                            addSolidPlane(px, py - half, pz, -Math.PI / 2, 0, 0, floorMat, false);
+                        } else if (y - 1 >= 0 && !(maze[x][y - 1][z].walls & WALL.TOP)) {
+                            addHolePlane(px, py - half, pz, floorMat, true);
+
+                            const trigDown = new THREE.Mesh(new THREE.BoxGeometry(4, 0.25, 4), hitboxMat);
+                            trigDown.position.set(px, py - half + 0.08, pz);
+                            trigDown.userData = { type: 'passage', cx: x, cy: y, cz: z, tx: x, ty: y - 1, tz: z, isLadder: true };
+                            worldGroup.add(trigDown);
+                            interactables.push(trigDown);
+                        } else {
+                            addSolidPlane(px, py - half, pz, -Math.PI / 2, 0, 0, floorMat, false);
+                        }
+
+                        // Finom sarokgerendák a szobák vizuális elválasztásához
+                        const corners = [
+                            [-half + 0.16, -half + 0.16],
+                            [half - 0.16, -half + 0.16],
+                            [-half + 0.16, half - 0.16],
+                            [half - 0.16, half - 0.16]
+                        ];
+                        for (const [ox, oz] of corners) {
+                            const pillar = new THREE.Mesh(pillarGeo, trimMat);
+                            pillar.position.set(px + ox, py, pz + oz);
+                            worldGroup.add(pillar);
+                        }
+                    }
+                }
+            }
+
+            // Bejárat padlójelzés (0, 0, 0)
+            const startLabelMat = new THREE.MeshBasicMaterial({
+                map: createFloorLabelTexture('BEJÁRAT', '#2c2c2c', '#7d7d7d', '#d4d4d4'),
+                transparent: true,
+                opacity: 0.92
+            });
+            const startPad = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), startLabelMat);
+            startPad.rotation.x = -Math.PI / 2;
+            startPad.position.set(0, -half + 0.04, 0);
+            worldGroup.add(startPad);
+
+            // Kijárat kocka a legfelső sarokban (SIZE-1, SIZE-1, SIZE-1)
+            const ex = (SIZE - 1) * CELL_SIZE;
+            const ey = (SIZE - 1) * CELL_SIZE;
+            const ez = (SIZE - 1) * CELL_SIZE;
+
+            const exitTex = createExitCubeTexture();
+            exitCube = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 2.6, 2.6),
+                new THREE.MeshStandardMaterial({
+                    map: exitTex,
+                    emissive: 0x059669,
+                    emissiveIntensity: 0.3,
+                    roughness: 0.3,
+                    metalness: 0.1
+                })
+            );
+            exitCube.position.set(ex, ey - 0.3, ez);
+            exitCube.userData = { type: 'exit' };
+            worldGroup.add(exitCube);
+            interactables.push(exitCube);
+
+            exitPulseHalo = new THREE.Mesh(
+                new THREE.RingGeometry(1.7, 2.2, 32),
+                new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+            );
+            exitPulseHalo.rotation.x = -Math.PI / 2;
+            exitPulseHalo.position.set(ex, ey - half + 0.08, ez);
+            worldGroup.add(exitPulseHalo);
+
+            // Helyi zöld fény a kijárati szobában
+            const exitLight = new THREE.PointLight(0x34d399, 0.85, 16);
+            exitLight.position.set(ex, ey + 1.5, ez);
+            worldGroup.add(exitLight);
+
+            // Zárt ajtók felépítése a két átjáróra
+            doorEdgeDefs.forEach(def => buildLockedDoorMesh(def));
+
+            // 1. zóna: Csavarozott fali panel elhelyezése (kivesszük a poszterjelöltek közül)
+            let ventIdx = posterSpots.findIndex(s => s.zone === 1 && !(s.cx === 0 && s.cy === 0 && s.cz === 0));
+            if (ventIdx === -1) ventIdx = posterSpots.findIndex(s => s.zone === 1);
+            if (ventIdx !== -1) {
+                const ventSpot = posterSpots.splice(ventIdx, 1)[0];
+                buildVentPanelMesh(ventSpot);
+            }
+
+            // 3. zóna: Különleges titkos poszter a 4. számjegyhez (mindig létezik)
+            let codeSpotIdx = posterSpots.findIndex(s => s.zone === 3 && !(s.cx === SIZE - 1 && s.cy === SIZE - 1 && s.cz === SIZE - 1));
+            if (codeSpotIdx === -1) codeSpotIdx = posterSpots.findIndex(s => s.zone === 3);
+            const reservedCodeSpot = codeSpotIdx !== -1 ? posterSpots.splice(codeSpotIdx, 1)[0] : null;
+
+            // Poszterek felhelyezése (a maradék falakra + a 4. számjegyet rejtő képre)
+            buildPosters(reservedCodeSpot);
+
+            // Zárt ládák és használható szabadulószoba tárgyak elhelyezése zónák szerint
+            placeEscapeRoomObjects();
+        }
+
+        // --- Faliképek elhelyezése: ~1/3 útvonalnyíl + 1 titkos kép a 3. zónában (4. számjegy) ---
+        function buildPosters(reservedCodeSpot) {
+            const shuffled = [...posterSpots].sort(() => Math.random() - 0.5);
+            const targetCount = Math.max(8, Math.floor(shuffled.length * 0.35));
+            const selected = shuffled.slice(0, Math.min(targetCount, shuffled.length));
+
+            const arrowQuota = Math.floor(selected.length / 3);
+            let arrowsPlaced = 0;
+
+            const posterGeo = new THREE.BoxGeometry(POSTER_SIZE, POSTER_SIZE, POSTER_THICK);
+            const secretEdgeMat = new THREE.MeshStandardMaterial({ color: 0x8f6e33, roughness: 0.45, metalness: 0.55 });
+
+            function createPosterEntry(spot, type) {
+                const frontTex = symbolTextures[Math.floor(Math.random() * symbolTextures.length)];
+                let dirInfo = null;
+                if (type === 'arrow') {
+                    const key = `${spot.cx},${spot.cy},${spot.cz}`;
+                    const dir = exitPathDir[key];
+                    const dist = exitPathDist[key];
+                    if (dir && dist !== undefined && dist > 0) {
+                        dirInfo = getRelativeDirInfo(spot, dir, dist);
+                    }
+                    if (!dirInfo) type = 'blank';
+                }
+
+                const backTex = createBackTexture(type, dirInfo, codeDigits[3]);
+                const frontMat = new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.72 });
+                const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.72 });
+                const edgeMat = type === 'code' ? secretEdgeMat : posterEdgeMat;
+
+                const materials = [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat];
+                const mesh = new THREE.Mesh(posterGeo, materials);
+
+                const normalX = Math.sin(spot.ry);
+                const normalZ = Math.cos(spot.ry);
+                const baseX = spot.x + normalX * WALL_OFFSET;
+                const baseY = spot.y + EYE_OFFSET;
+                const baseZ = spot.z + normalZ * WALL_OFFSET;
+
+                mesh.position.set(baseX, baseY, baseZ);
+                mesh.rotation.set(0, spot.ry, 0);
+
+                const entry = {
+                    type: 'poster',
+                    mesh,
+                    baseX,
+                    baseY,
+                    baseZ,
+                    normalX,
+                    normalZ,
+                    baseRotY: spot.ry,
+                    state: 'front',
+                    flipProgress: 0,
+                    flipStart: 0,
+                    flipDir: 1,
+                    posterType: type
+                };
+
+                mesh.userData = entry;
+                worldGroup.add(mesh);
+                interactables.push(mesh);
+                posterEntries.push(entry);
+            }
+
+            if (reservedCodeSpot) {
+                createPosterEntry(reservedCodeSpot, 'code');
+            }
+
+            for (let i = 0; i < selected.length; i++) {
+                const spot = selected[i];
+                let type = 'blank';
+                if (arrowsPlaced < arrowQuota) {
+                    const key = `${spot.cx},${spot.cy},${spot.cz}`;
+                    if (exitPathDir[key] && exitPathDist[key] > 0 && getRelativeDirInfo(spot, exitPathDir[key], exitPathDist[key])) {
+                        type = 'arrow';
+                        arrowsPlaced++;
+                    }
+                }
+                createPosterEntry(spot, type);
+            }
+        }
+
+        // --- Zóna-alapú, 100%-osan megoldható tárgy- és ládaelhelyezés (ütközésmentes sarkokban) ---
+        function placeEscapeRoomObjects() {
+            const cornerOffsets = [
+                [2.7, 2.7],
+                [-2.7, 2.7],
+                [2.7, -2.7],
+                [-2.7, -2.7]
+            ];
+            const usedSlots = new Set();
+
+            function pickRoomAndCorner(zoneList, avoidExit, avoidStart, preferredDiffFrom) {
+                let pool = zoneList.filter(c => {
+                    if (avoidExit && c.x === SIZE - 1 && c.y === SIZE - 1 && c.z === SIZE - 1) return false;
+                    if (avoidStart && c.x === 0 && c.y === 0 && c.z === 0) return false;
+                    return true;
+                });
+                if (pool.length === 0) pool = [...zoneList];
+                const diffPool = preferredDiffFrom
+                    ? pool.filter(c => !(c.x === preferredDiffFrom.x && c.y === preferredDiffFrom.y && c.z === preferredDiffFrom.z))
+                    : pool;
+                const finalPool = diffPool.length > 0 ? diffPool : pool;
+                const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
+
+                let chosenCorner = cornerOffsets[0];
+                for (let ci = 0; ci < cornerOffsets.length; ci++) {
+                    const key = `${chosen.x},${chosen.y},${chosen.z}:${ci}`;
+                    if (!usedSlots.has(key)) {
+                        usedSlots.add(key);
+                        chosenCorner = cornerOffsets[ci];
+                        break;
+                    }
+                }
+                return { cell: chosen, offX: chosenCorner[0], offZ: chosenCorner[1] };
+            }
+
+            // 1. ZÓNA: Csavarhúzó + Bronzláda
+            const screwSlot = pickRoomAndCorner(zoneCells[1], true, true, null);
+            const screwDef = getItemDef('screwdriver');
+            const screwMesh = createItemMesh(screwDef);
+            const screwBaseY = screwSlot.cell.y * CELL_SIZE - 2.3;
+            screwMesh.position.set(screwSlot.cell.x * CELL_SIZE + screwSlot.offX, screwBaseY, screwSlot.cell.z * CELL_SIZE + screwSlot.offZ);
+            worldGroup.add(screwMesh);
+            animatedItems.push({ group: screwMesh, baseY: screwBaseY, phase: 0.4 });
+
+            const bronzeChestSlot = pickRoomAndCorner(zoneCells[1], true, true, screwSlot.cell);
+            buildLockedChestMesh({
+                id: 'chest_bronze',
+                reqKey: 'bronze_key',
+                taskId: 'task2',
+                rewardItemIds: ['paper', 'iron_key'],
+                digitIdx: 1,
+                title: 'Bronzláda'
+            }, bronzeChestSlot.cell, bronzeChestSlot.offX, bronzeChestSlot.offZ);
+
+            // 2. ZÓNA: Ezüstkulcs + Kis kulcsra zárt doboz
+            const silverKeySlot = pickRoomAndCorner(zoneCells[2], true, true, null);
+            const silverKeyDef = getItemDef('silver_key');
+            const silverKeyMesh = createItemMesh(silverKeyDef);
+            const skBaseY = silverKeySlot.cell.y * CELL_SIZE - 2.3;
+            silverKeyMesh.position.set(silverKeySlot.cell.x * CELL_SIZE + silverKeySlot.offX, skBaseY, silverKeySlot.cell.z * CELL_SIZE + silverKeySlot.offZ);
+            worldGroup.add(silverKeyMesh);
+            animatedItems.push({ group: silverKeyMesh, baseY: skBaseY, phase: 1.9 });
+
+            const silverChestSlot = pickRoomAndCorner(zoneCells[2], true, true, silverKeySlot.cell);
+            buildLockedChestMesh({
+                id: 'chest_silver',
+                reqKey: 'silver_key',
+                taskId: 'task3',
+                rewardItemIds: ['master_key'],
+                digitIdx: 2,
+                title: 'Kis kulcsra zárt doboz'
+            }, silverChestSlot.cell, silverChestSlot.offX, silverChestSlot.offZ);
+        }
+
+        // --- Kép 180°-os elforgatása 5 másodpercre (közben kissé elemelkedik a faltól, hogy ne lógjon bele) ---
+        function triggerPosterFlip(entry) {
+            if (entry.state !== 'front') return;
+            entry.state = 'flipping';
+            entry.flipStart = performance.now();
+            entry.flipDir = 1; // 0 -> PI
+            playSound('flip');
+        }
+
+        function updatePosters(now) {
+            const FLIP_DURATION = 420; // ms
+            for (const p of posterEntries) {
+                if (p.state !== 'flipping') continue;
+
+                const t = Math.min(1, (now - p.flipStart) / FLIP_DURATION);
+                // Smooth easeInOutCubic
+                const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+                const angleDelta = p.flipDir === 1 ? eased * Math.PI : (1 - eased) * Math.PI;
+                p.mesh.rotation.y = p.baseRotY + angleDelta;
+
+                // Forgás közben kiemelkedik a faltól (max +1.48 egység), így sosem vág bele a falba
+                const pullOut = Math.sin(eased * Math.PI) * 1.48;
+                p.mesh.position.set(
+                    p.baseX + p.normalX * pullOut,
+                    p.baseY,
+                    p.baseZ + p.normalZ * pullOut
+                );
+
+                if (t >= 1) {
+                    if (p.flipDir === 1) {
+                        p.state = 'back';
+                        p.mesh.rotation.y = p.baseRotY + Math.PI;
+                        p.mesh.position.set(p.baseX, p.baseY, p.baseZ);
+
+                        if (p.posterType === 'code') {
+                            if (!solvedTasks.has('task4')) {
+                                solvedTasks.add('task4');
+                                updateTasksUI();
+                                playSound('pickup');
+                                showToast(`🔑 4. számjegy: ${codeDigits[3]}! (${solvedTasks.size}/4 feladat kész)`);
+                            } else {
+                                showToast(`4. számjegy: ${codeDigits[3]}`);
+                            }
+                        }
+
+                        // 5 másodperc múlva automatikus visszafordulás
+                        const timer = setTimeout(() => {
+                            if (p.state !== 'back') return;
+                            p.state = 'flipping';
+                            p.flipStart = performance.now();
+                            p.flipDir = -1; // PI -> 0
+                            playSound('flipBack');
+                        }, 5000);
+                        posterTimers.push(timer);
+                    } else {
+                        p.state = 'front';
+                        p.mesh.rotation.y = p.baseRotY;
+                        p.mesh.position.set(p.baseX, p.baseY, p.baseZ);
+                    }
+                }
+            }
+        }
+
+        // --- Szabadulószoba interakciók (panel, láda, zárt ajtó) ---
+        function checkRequiredToolOrHint(reqKey, targetLabel) {
+            const reqDef = getItemDef(reqKey);
+            if (!reqDef) return false;
+            if (!hasUsableItem(reqKey)) {
+                playSound('locked');
+                showToast(`🔒 ${targetLabel}: ehhez „${reqDef.name}” ${reqDef.icon} szükséges!`);
+                return false;
+            }
+            if (selectedItemId && selectedItemId !== reqKey) {
+                playSound('locked');
+                showToast(`Ez a tárgy nem jó ide! Válaszd ki: ${reqDef.name} ${reqDef.icon}`);
+                return false;
+            }
+            return true;
+        }
+
+        function handleLockedDoorClick(doorObj) {
+            if (doorObj.unlocked) return;
+            if (!checkRequiredToolOrHint(doorObj.reqKey, doorObj.title)) return;
+
+            const reqDef = getItemDef(doorObj.reqKey);
+            consumeItem(doorObj.reqKey);
+            doorObj.unlocked = true;
+            doorObj.animStart = performance.now();
+            animatedDoors.push(doorObj);
+
+            // Töröljük a rács hitboxait, hogy azonnal át lehessen kattintani
+            doorObj.meshList.forEach(m => { m.userData = {}; });
+            interactables = interactables.filter(m => !doorObj.meshList.includes(m));
+
+            playSound('unlock');
+            showToast(`🔓 Felhasználtad: ${reqDef.name} ${reqDef.icon} — az átjáró kinyílt!`);
+        }
+
+        function handleLockedChestClick(chestObj) {
+            if (chestObj.unlocked) {
+                showToast(`${chestObj.digitIdx + 1}. számjegy: ${codeDigits[chestObj.digitIdx]}`);
+                return;
+            }
+            if (!checkRequiredToolOrHint(chestObj.reqKey, chestObj.title)) return;
+
+            const reqDef = getItemDef(chestObj.reqKey);
+            consumeItem(chestObj.reqKey);
+            chestObj.unlocked = true;
+            chestObj.animStart = performance.now();
+            animatedChests.push(chestObj);
+
+            solvedTasks.add(chestObj.taskId);
+            chestObj.rewardItemIds.forEach(id => grantItemToInventory(id));
+            updateTasksUI();
+
+            const rewardNames = chestObj.rewardItemIds.map(id => {
+                const d = getItemDef(id);
+                return `${d.name} ${d.icon}`;
+            }).join(' + ');
+
+            playSound('chestOpen');
+            showToast(`🎉 ${chestObj.digitIdx + 1}. számjegy: ${codeDigits[chestObj.digitIdx]} · Kaptál: ${rewardNames}`);
+        }
+
+        function handleVentPanelClick(ventObj) {
+            if (ventObj.unlocked) {
+                showToast(`1. számjegy: ${codeDigits[0]}`);
+                return;
+            }
+            if (!checkRequiredToolOrHint(ventObj.reqKey, 'Csavarozott panel')) return;
+
+            consumeItem(ventObj.reqKey);
+            ventObj.unlocked = true;
+            ventObj.animStart = performance.now();
+            animatedVents.push(ventObj);
+
+            solvedTasks.add(ventObj.taskId);
+            grantItemToInventory(ventObj.rewardItemId);
+            updateTasksUI();
+
+            const reward = getItemDef(ventObj.rewardItemId);
+            playSound('unscrew');
+            showToast(`🪛 1. számjegy: ${codeDigits[0]} · Kaptál: ${reward.name} ${reward.icon}`);
+        }
+
+        function updateEscapeAnimations(now) {
+            // Ajtórácsok nyitása
+            animatedDoors = animatedDoors.filter(d => {
+                const t = Math.min(1, (now - d.animStart) / 680);
+                const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+                if (d.barsGroup) {
+                    if (d.isVertical) d.barsGroup.scale.x = Math.max(0.04, 1 - eased * 0.96);
+                    else d.barsGroup.scale.y = Math.max(0.04, 1 - eased * 0.96);
+                }
+                d.badges.forEach(b => {
+                    if (b.material) b.material.opacity = Math.max(0, 1 - eased * 1.4);
+                    if (t >= 1) b.visible = false;
+                });
+                return t < 1;
+            });
+
+            // Zárt ládák fedele + kiemelkedő kódszámjegy
+            animatedChests = animatedChests.filter(c => {
+                const t = Math.min(1, (now - c.animStart) / 650);
+                const eased = 1 - Math.pow(1 - t, 3);
+                if (c.lidPivot) c.lidPivot.rotation.x = -eased * 1.92;
+                if (c.prizeMesh) {
+                    c.prizeMesh.position.y = 0.9 + eased * 1.05;
+                    if (c.prizeMesh.material) c.prizeMesh.material.opacity = Math.min(1, t * 1.4);
+                }
+                return t < 1;
+            });
+
+            // Levehető csavarozott fedlap elcsúsztatása
+            animatedVents = animatedVents.filter(v => {
+                const t = Math.min(1, (now - v.animStart) / 620);
+                const eased = 1 - Math.pow(1 - t, 3);
+                if (v.coverPlate) {
+                    v.coverPlate.position.x = eased * 1.55;
+                    v.coverPlate.position.y = -eased * 2.15;
+                    v.coverPlate.position.z = 0.16 + eased * 0.35;
+                    v.coverPlate.rotation.z = -eased * 0.55;
+                }
+                return t < 1;
+            });
+        }
+
+        // --- Folyamatos áthaladás / létramászás animáció ---
+        function startPassageMove(tx, ty, tz) {
+            if (isMoving || !isGameActive || isModalOpen) return;
+            const blockingDoor = getLockedDoorBetween(currentCell.x, currentCell.y, currentCell.z, tx, ty, tz);
+            if (blockingDoor) {
+                handleLockedDoorClick(blockingDoor);
+                return;
+            }
+            if (!canPassBetween(currentCell.x, currentCell.y, currentCell.z, tx, ty, tz)) {
+                return;
+            }
+
+            isMoving = true;
+            const isVertical = (ty !== currentCell.y);
+            playSound(isVertical ? 'climb' : 'step');
+
+            moveAnim = {
+                startX: camera.position.x,
+                startY: camera.position.y,
+                startZ: camera.position.z,
+                targetX: tx * CELL_SIZE,
+                targetY: ty * CELL_SIZE + EYE_OFFSET,
+                targetZ: tz * CELL_SIZE,
+                tx, ty, tz,
+                isVertical,
+                startTime: performance.now(),
+                duration: isVertical ? 950 : 620
+            };
+        }
+
+        function updateMovement(now) {
+            if (!moveAnim) return;
+            const m = moveAnim;
+            const rawT = Math.min(1, (now - m.startTime) / m.duration);
+            const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+
+            if (m.isVertical) {
+                // Függőleges mozgás: 1) besétál a nyílás alá/fölé, 2) fel/le mászik, 3) beáll középre
+                if (rawT < 0.25) {
+                    const p = rawT / 0.25;
+                    camera.position.x = m.startX + (m.targetX - m.startX) * p;
+                    camera.position.z = m.startZ + (m.targetZ - m.startZ) * p;
+                    camera.position.y = m.startY;
+                } else if (rawT < 0.85) {
+                    const p = (rawT - 0.25) / 0.6;
+                    const pe = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+                    camera.position.x = m.targetX;
+                    camera.position.z = m.targetZ;
+                    camera.position.y = m.startY + (m.targetY - m.startY) * pe + Math.sin(p * Math.PI * 5) * 0.08;
+                } else {
+                    camera.position.set(m.targetX, m.targetY, m.targetZ);
+                }
+            } else {
+                // Vízszintes átsétálás enyhe lépésringással
+                camera.position.x = m.startX + (m.targetX - m.startX) * eased;
+                camera.position.z = m.startZ + (m.targetZ - m.startZ) * eased;
+                camera.position.y = m.startY + Math.sin(rawT * Math.PI * 2) * 0.14;
+            }
+
+            if (rawT >= 1) {
+                camera.position.set(m.targetX, m.targetY, m.targetZ);
+                const prevCell = { ...currentCell };
+                currentCell = { x: m.tx, y: m.ty, z: m.tz };
+                currentFloor = m.ty;
+                stepsTaken++;
+                updateHUD();
+
+                const enteredExit = (currentCell.x === SIZE - 1 && currentCell.y === SIZE - 1 && currentCell.z === SIZE - 1);
+                const leftExit = (prevCell.x === SIZE - 1 && prevCell.y === SIZE - 1 && prevCell.z === SIZE - 1 && !enteredExit);
+                if (leftExit) {
+                    hasExitedModalInExitRoom = false;
+                }
+
+                moveAnim = null;
+                isMoving = false;
+
+                if (enteredExit && !hasExitedModalInExitRoom) {
+                    openLockModal();
+                }
+            }
+        }
+
+        // --- Sugárkövetés (érintés/kattintás ellenőrzése, tömör falak teljes blokkolásával) ---
+        function checkRaycastHit(clientX, clientY) {
+            if (!isGameActive || isModalOpen || isMoving) return;
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+            const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+            const hits = raycaster.intersectObjects([...interactables, ...wallMeshes], false);
+
+            if (hits.length === 0) return;
+
+            const firstObj = hits[0].object;
+            if (!firstObj.userData || !firstObj.userData.type) {
+                // Tömör fal, padló, plafon vagy födémsáv fogta fel a koppintást
+                return;
+            }
+
+            const data = firstObj.userData;
+            if (data.type === 'locked_door') {
+                handleLockedDoorClick(data.doorObj);
+            } else if (data.type === 'locked_chest') {
+                handleLockedChestClick(data.chestObj);
+            } else if (data.type === 'vent_panel') {
+                handleVentPanelClick(data.ventObj);
+            } else if (data.type === 'passage') {
+                // Csak az aktuális szobánkból kivezető valós nyílások engedélyezettek
+                const dirX = data.tx - data.cx;
+                const dirY = data.ty - data.cy;
+                const dirZ = data.tz - data.cz;
+                const candX = currentCell.x + dirX;
+                const candY = currentCell.y + dirY;
+                const candZ = currentCell.z + dirZ;
+
+                const blockedHere = getLockedDoorBetween(currentCell.x, currentCell.y, currentCell.z, candX, candY, candZ);
+                if (blockedHere) {
+                    handleLockedDoorClick(blockedHere);
+                    return;
+                }
+
+                if (data.cx === currentCell.x && data.cy === currentCell.y && data.cz === currentCell.z) {
+                    startPassageMove(data.tx, data.ty, data.tz);
+                } else if (canPassBetween(currentCell.x, currentCell.y, currentCell.z, candX, candY, candZ) && hits[0].distance < CELL_SIZE * 1.4) {
+                    // Ha ferdén látszik a saját nyílásunk pereme, csak közvetlen szomszédba enged lépni
+                    startPassageMove(candX, candY, candZ);
+                }
+            } else if (data.type === 'poster') {
+                triggerPosterFlip(data);
+            } else if (data.type === 'item') {
+                collectItem(data.itemData, data.rootGroup);
+            } else if (data.type === 'exit') {
+                if (currentCell.x === SIZE - 1 && currentCell.y === SIZE - 1 && currentCell.z === SIZE - 1) {
+                    openLockModal();
+                } else {
+                    showToast('Előbb lépj be a kijárati szobába!');
+                }
+            }
+        }
+
+        function collectItem(itemDef, rootGroup) {
+            if (!itemDef || inventory.some(i => i.id === itemDef.id)) return;
+            inventory.push(itemDef);
+            updateInventoryUI();
+            playSound('pickup');
+            showToast(`Megtaláltad: ${itemDef.name} ${itemDef.icon}`);
+
+            // Eltávolítás a 3D világból és az interakciós listából
+            if (rootGroup) {
+                worldGroup.remove(rootGroup);
+                interactables = interactables.filter(obj => !(obj.userData && obj.userData.rootGroup === rootGroup));
+                animatedItems = animatedItems.filter(a => a.group !== rootGroup);
+            }
+        }
+
+        // --- Kijárati kódzár és győzelem logika ---
+        function updateCodeSlots() {
+            const slots = document.querySelectorAll('#code-display .code-slot');
+            slots.forEach((slot, idx) => {
+                if (idx < enteredCode.length) {
+                    slot.textContent = enteredCode[idx];
+                    slot.classList.add('border-emerald-400', 'bg-emerald-950/40');
+                    slot.classList.remove('border-stone-600');
+                } else {
+                    slot.textContent = '•';
+                    slot.classList.remove('border-emerald-400', 'bg-emerald-950/40');
+                    slot.classList.add('border-stone-600');
+                }
+            });
+        }
+
+        function openLockModal() {
+            isModalOpen = true;
+            enteredCode = '';
+            document.getElementById('lock-error').textContent = '';
+            updateCodeSlots();
+
+            const allDone = solvedTasks.size === TASK_DEFS.length;
+            const statusBox = document.getElementById('lock-status-box');
+            const missingList = document.getElementById('lock-missing-list');
+            const keypadWrap = document.getElementById('lock-keypad-wrap');
+            const codeDisplay = document.getElementById('code-display');
+            const subtitle = document.getElementById('lock-subtitle');
+
+            if (allDone) {
+                statusBox.classList.add('hidden');
+                keypadWrap.classList.remove('opacity-40', 'pointer-events-none');
+                codeDisplay.classList.remove('opacity-40');
+                subtitle.textContent = 'Mind a 4 feladat kész! Írd be a kódot a kijutáshoz.';
+            } else {
+                statusBox.classList.remove('hidden');
+                keypadWrap.classList.add('opacity-40', 'pointer-events-none');
+                codeDisplay.classList.add('opacity-40');
+                subtitle.textContent = `A kódzár még reteszelve van (${solvedTasks.size}/4 feladat kész).`;
+                if (missingList) {
+                    missingList.innerHTML = '';
+                    TASK_DEFS.forEach((t, idx) => {
+                        if (!solvedTasks.has(t.id)) {
+                            const item = document.createElement('div');
+                            item.textContent = `• ${idx + 1}. ${t.title} — ${t.hint}`;
+                            missingList.appendChild(item);
+                        }
+                    });
+                }
+            }
+
+            document.getElementById('lock-modal').classList.remove('hidden');
+        }
+
+        function closeLockModal() {
+            document.getElementById('lock-modal').classList.add('hidden');
+            isModalOpen = false;
+            hasExitedModalInExitRoom = true;
+        }
+
+        function submitCode() {
+            if (solvedTasks.size < TASK_DEFS.length) {
+                playSound('locked');
+                document.getElementById('lock-error').textContent = 'Előbb oldd meg mind a 4 feladatot!';
+                return;
+            }
+            if (enteredCode.length < 4) {
+                document.getElementById('lock-error').textContent = 'Írj be mind a 4 számjegyet!';
+                return;
+            }
+            if (enteredCode === finalCode) {
+                playSound('win');
+                document.getElementById('lock-modal').classList.add('hidden');
+                isGameActive = false;
+                isModalOpen = true;
+
+                document.getElementById('win-steps').textContent = String(stepsTaken);
+                document.getElementById('win-time').textContent = formatElapsed(Date.now() - startTimeMs);
+                document.getElementById('win-items').textContent = `${inventory.length}/${ITEM_DEFS.length}`;
+                document.getElementById('win-modal').classList.remove('hidden');
+            } else {
+                playSound('error');
+                document.getElementById('lock-error').textContent = 'Hibás kód! Ellenőrizd a 4 megszerzett számjegyet a jegyzetben.';
+                const card = document.getElementById('lock-card');
+                card.classList.remove('animate-shake');
+                void card.offsetWidth;
+                card.classList.add('animate-shake');
+                enteredCode = '';
+                updateCodeSlots();
+            }
+        }
+
+        function handleKeypadInput(key) {
+            if (key === 'back') {
+                enteredCode = enteredCode.slice(0, -1);
+                document.getElementById('lock-error').textContent = '';
+                playSound('key');
+                updateCodeSlots();
+            } else if (key === 'ok') {
+                submitCode();
+            } else if (/^[0-9]$/.test(key) && enteredCode.length < 4) {
+                enteredCode += key;
+                document.getElementById('lock-error').textContent = '';
+                playSound('key');
+                updateCodeSlots();
+                if (enteredCode.length === 4) {
+                    setTimeout(submitCode, 180);
+                }
+            }
+        }
+
+        // --- Kezdő kamera irány beállítása (nyitott folyosó felé nézzen induláskor) ---
+        function orientCameraToOpenPath() {
+            const c = maze[0][0][0];
+            if (!(c.walls & WALL.RIGHT)) {
+                yaw = -Math.PI / 2; // +X felé
+            } else if (!(c.walls & WALL.BACK)) {
+                yaw = Math.PI;      // +Z felé
+            } else {
+                yaw = -Math.PI / 2;
+            }
+            pitch = !(c.walls & WALL.TOP) && (c.walls & WALL.RIGHT) && (c.walls & WALL.BACK) ? 0.35 : 0;
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+        }
+
+        // --- Új játék indítása / újragenerálás ---
+        function startNewGame() {
+            ensureAudio();
+
+            finalCode = Math.floor(1000 + Math.random() * 9000).toString();
+            codeDigits = finalCode.split('');
+            inventory = [];
+            usedItems = new Set();
+            solvedTasks = new Set();
+            selectedItemId = null;
+            stepsTaken = 0;
+            currentFloor = 0;
+            currentCell = { x: 0, y: 0, z: 0 };
+            isMoving = false;
+            moveAnim = null;
+            hasExitedModalInExitRoom = false;
+            startTimeMs = Date.now();
+
+            generateMaze(SIZE);
+            calculatePathToExit();
+            setupEscapeLayout();
+            buildWorld();
+
+            camera.position.set(0, EYE_OFFSET, 0);
+            orientCameraToOpenPath();
+
+            updateHUD();
+            updateInventoryUI();
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('win-modal').classList.add('hidden');
+            document.getElementById('lock-modal').classList.add('hidden');
+            document.getElementById('help-modal').classList.add('hidden');
+            document.getElementById('notes-modal').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('bottom-hint').classList.remove('hidden');
+            document.getElementById('center-dot').classList.remove('hidden');
+
+            isModalOpen = false;
+            isGameActive = true;
+            showToast('Keresd a csavarhúzót az 1. zónában!');
+        }
+
+        // --- Bemenetkezelés (Egységes Pointer Events mobilra és asztalira + opcionális billentyűzet) ---
+        function setupInputListeners() {
+            const canvas = renderer.domElement;
+
+            canvas.addEventListener('pointerdown', (e) => {
+                if (!isGameActive || isModalOpen) return;
+                if (activePointerId !== null) return;
+                ensureAudio();
+                activePointerId = e.pointerId;
+                pointerDownX = pointerLastX = e.clientX;
+                pointerDownY = pointerLastY = e.clientY;
+                pointerDownTime = performance.now();
+                pointerMovedDist = 0;
+                try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (activePointerId !== e.pointerId || !isGameActive || isModalOpen) return;
+                const dx = e.clientX - pointerLastX;
+                const dy = e.clientY - pointerLastY;
+                pointerLastX = e.clientX;
+                pointerLastY = e.clientY;
+                pointerMovedDist += Math.hypot(dx, dy);
+
+                const sensitivity = e.pointerType === 'touch' ? 0.0052 : 0.0038;
+                yaw -= dx * sensitivity;
+                pitch -= dy * sensitivity;
+                const limit = Math.PI * 0.47;
+                pitch = Math.max(-limit, Math.min(limit, pitch));
+
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = yaw;
+                camera.rotation.x = pitch;
+            });
+
+            function finishPointer(e, isCancel) {
+                if (activePointerId !== e.pointerId) return;
+                activePointerId = null;
+                try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+                if (isCancel || !isGameActive || isModalOpen) return;
+                const elapsed = performance.now() - pointerDownTime;
+                // Ha rövid, apró koppintás volt (nem forgatás), interakciót ellenőrzünk
+                if (pointerMovedDist < 12 && elapsed < 450) {
+                    spawnTapRipple(e.clientX, e.clientY);
+                    checkRaycastHit(e.clientX, e.clientY);
+                }
+            }
+
+            canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
+            canvas.addEventListener('pointercancel', (e) => finishPointer(e, true));
+
+            // Billentyűzet támogatás (opcionális asztali kényelem + kódzár gépelés)
+            window.addEventListener('keydown', (e) => {
+                const notesOpen = !document.getElementById('notes-modal').classList.contains('hidden');
+                if (notesOpen && e.key === 'Escape') {
+                    closeNotesModal();
+                    return;
+                }
+                const helpOpen = !document.getElementById('help-modal').classList.contains('hidden');
+                if (helpOpen && e.key === 'Escape') {
+                    document.getElementById('help-modal').classList.add('hidden');
+                    isModalOpen = false;
+                    return;
+                }
+                const lockOpen = !document.getElementById('lock-modal').classList.contains('hidden');
+                if (lockOpen) {
+                    if (/^[0-9]$/.test(e.key)) handleKeypadInput(e.key);
+                    else if (e.key === 'Backspace') handleKeypadInput('back');
+                    else if (e.key === 'Enter') handleKeypadInput('ok');
+                    else if (e.key === 'Escape') closeLockModal();
+                    return;
+                }
+
+                if (!isGameActive || isModalOpen || isMoving) return;
+
+                // Nézet irányából a legközelebbi főtengely-irány kiválasztása
+                const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+                const cardinalStep = (vec) => {
+                    if (Math.abs(vec.x) > Math.abs(vec.z)) {
+                        return { dx: Math.sign(vec.x), dz: 0 };
+                    }
+                    return { dx: 0, dz: Math.sign(vec.z) };
+                };
+
+                const key = e.key.toLowerCase();
+                if (key === 'w' || key === 'arrowup') {
+                    const s = cardinalStep(forward);
+                    startPassageMove(currentCell.x + s.dx, currentCell.y, currentCell.z + s.dz);
+                } else if (key === 's' || key === 'arrowdown') {
+                    const s = cardinalStep(forward.clone().negate());
+                    startPassageMove(currentCell.x + s.dx, currentCell.y, currentCell.z + s.dz);
+                } else if (key === 'd' || key === 'arrowright') {
+                    const right = new THREE.Vector3(-forward.z, 0, forward.x);
+                    const s = cardinalStep(right);
+                    startPassageMove(currentCell.x + s.dx, currentCell.y, currentCell.z + s.dz);
+                } else if (key === 'a' || key === 'arrowleft') {
+                    const left = new THREE.Vector3(forward.z, 0, -forward.x);
+                    const s = cardinalStep(left);
+                    startPassageMove(currentCell.x + s.dx, currentCell.y, currentCell.z + s.dz);
+                } else if (key === ' ' || key === 'e') {
+                    e.preventDefault();
+                    startPassageMove(currentCell.x, currentCell.y + 1, currentCell.z);
+                } else if (key === 'shift' || key === 'q') {
+                    startPassageMove(currentCell.x, currentCell.y - 1, currentCell.z);
+                }
+            });
+
+            // UI gombok bekötése
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    SIZE = parseInt(btn.dataset.size, 10) || 4;
+                    document.querySelectorAll('.size-btn').forEach(b => {
+                        b.className = 'size-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-bold transition bg-stone-800/80 border-stone-600 text-stone-300 hover:border-amber-400/60';
+                    });
+                    btn.className = 'size-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-bold transition bg-amber-500/20 border-amber-400 text-amber-200 ring-1 ring-amber-400/50';
+                });
+            });
+
+            document.getElementById('start-btn').addEventListener('click', startNewGame);
+            document.getElementById('play-again-btn').addEventListener('click', startNewGame);
+            document.getElementById('restart-hud-btn').addEventListener('click', startNewGame);
+
+            document.getElementById('audio-toggle-btn').addEventListener('click', () => {
+                audioEnabled = !audioEnabled;
+                document.getElementById('audio-icon').textContent = audioEnabled ? '🔊' : '🔇';
+            });
+
+            document.getElementById('help-btn').addEventListener('click', () => {
+                isModalOpen = true;
+                document.getElementById('help-modal').classList.remove('hidden');
+            });
+            document.getElementById('help-close-btn').addEventListener('click', () => {
+                document.getElementById('help-modal').classList.add('hidden');
+                isModalOpen = false;
+            });
+
+            document.getElementById('tasks-btn').addEventListener('click', openNotesModal);
+            document.getElementById('notes-close-btn').addEventListener('click', closeNotesModal);
+            document.getElementById('open-notes-from-lock-btn').addEventListener('click', openNotesModal);
+
+            document.querySelectorAll('.keypad-btn').forEach(btn => {
+                btn.addEventListener('click', () => handleKeypadInput(btn.dataset.key));
+            });
+            document.getElementById('lock-cancel-btn').addEventListener('click', closeLockModal);
+
+            // Ablak átméretezése
+            window.addEventListener('resize', () => {
+                if (!renderer || !camera) return;
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            });
+        }
+
+        // --- Fő animációs ciklus ---
+        function animate(now) {
+            requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera) return;
+
+            const timeSec = now * 0.001;
+            // Játékos mozgás, poszterek és szabadulószoba animációk frissítése
+            updateMovement(now);
+            updatePosters(now);
+            updateEscapeAnimations(now);
+
+            // Kamera világításának szinkronizálása
+            if (playerLight) {
+                playerLight.position.copy(camera.position);
+            }
+
+            // Gyűjthető tárgyak finom lebegése és forgása
+            for (const item of animatedItems) {
+                item.group.position.y = item.baseY + Math.sin(timeSec * 2.2 + item.phase) * 0.16;
+                item.group.rotation.y = timeSec * 0.9 + item.phase;
+            }
+
+            // Kijárati kocka pulzálása és forgása
+            if (exitCube) {
+                exitCube.rotation.y = timeSec * 0.65;
+                exitCube.rotation.x = Math.sin(timeSec * 0.9) * 0.12;
+            }
+            if (exitPulseHalo) {
+                const s = 1 + Math.sin(timeSec * 3.0) * 0.12;
+                exitPulseHalo.scale.set(s, s, 1);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // --- Three.js motor inicializálása ablak betöltésekor ---
+        function initApp() {
+            try {
+                if (typeof THREE === 'undefined') {
+                    throw new Error('A Three.js 3D könyvtár nem töltődött be. Ellenőrizd az internetkapcsolatot.');
+                }
+
+                const canvas = document.getElementById('game-canvas');
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x161616);
+                // Sötétebb, szürkeárnyalatos köd a hangulatosabb térérzékeléshez
+                scene.fog = new THREE.Fog(0x161616, 8, 38);
+
+                camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 120);
+                camera.rotation.order = 'YXZ';
+
+                renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.setSize(window.innerWidth, window.innerHeight);
+
+                // Visszafogott, semleges szürkeárnyalatos világítás
+                const ambient = new THREE.AmbientLight(0xffffff, 0.24);
+                scene.add(ambient);
+
+                const hemi = new THREE.HemisphereLight(0xb8b8b8, 0x333333, 0.24);
+                scene.add(hemi);
+
+                playerLight = new THREE.PointLight(0xe5e5e5, 0.72, 28, 1.5);
+                scene.add(playerLight);
+
+                raycaster = new THREE.Raycaster();
+                initSharedMaterials();
+                setupInputListeners();
+
+                // Előzetes háttérvilág generálása az indítóképernyő mögé
+                finalCode = Math.floor(1000 + Math.random() * 9000).toString();
+                codeDigits = finalCode.split('');
+                generateMaze(SIZE);
+                calculatePathToExit();
+                setupEscapeLayout();
+                buildWorld();
+                camera.position.set(0, EYE_OFFSET, 0);
+                orientCameraToOpenPath();
+
+                requestAnimationFrame(animate);
+            } catch (err) {
+                console.error(err);
+                document.getElementById('error-message').textContent = err && err.message ? err.message : 'Ismeretlen hiba történt.';
+                document.getElementById('error-modal').classList.remove('hidden');
+            }
+        }
+
+        window.onload = function () {
+            initApp();
+        };
+    </script>
+</body>
+</html>
